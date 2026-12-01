@@ -131,7 +131,7 @@ jobs:
 
       - name: 🚨 Alert on Failure
         if: failure()
-        uses: slackapi/slack-github-action@v4.0.0
+        uses: slackapi/slack-github-action@v4.1.0
         continue-on-error: true
         with:
           method: chat.postMessage
