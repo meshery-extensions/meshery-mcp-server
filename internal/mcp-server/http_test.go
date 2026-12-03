@@ -74,8 +74,8 @@ func TestHTTP_ServesToolsWithCredentials(t *testing.T) {
 			if err != nil {
 				t.Fatalf("ListTools: %v", err)
 			}
-			if len(tools.Tools) != 5 {
-				t.Errorf("got %d tools, want 5", len(tools.Tools))
+			if len(tools.Tools) != 6 {
+				t.Errorf("got %d tools, want 6", len(tools.Tools))
 			}
 
 			res, err := callGetComponent(cs)
