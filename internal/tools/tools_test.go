@@ -174,10 +174,10 @@ func TestRegister_ReturnsToolNames(t *testing.T) {
 
 func TestTools_List(t *testing.T) {
 	wantRequired := map[string][]string{
-		"search_components":  {"query"},
-		"get_component":      {"id"},
-		"list_designs":       nil,
-		"list_models":        nil,
+		"search_components":         {"query"},
+		"get_component":             {"id"},
+		"list_designs":              nil,
+		"list_models":               nil,
 		"get_model":                 {"id"},
 		"list_performance_profiles": nil,
 		"list_relationships":        nil,
