@@ -47,6 +47,12 @@ func (f *fakeRegistry) GetComponent(_ context.Context, id string) (componentv1be
 	return f.component, f.err
 }
 
+func (f *fakeRegistry) ListPerformanceProfiles(_ context.Context, search string, page, pageSize int) ([]PerformanceProfileSummary, error) {
+	f.calls++
+	f.gotQuery, f.gotPage, f.gotPageSize = search, page, pageSize
+	return nil, f.err
+}
+
 func (f *fakeRegistry) ListModels(_ context.Context, _ string, page, pageSize int) ([]modelv1beta1.ModelDefinition, error) {
 	f.calls++
 	f.gotPage, f.gotPageSize = page, pageSize
@@ -153,7 +159,7 @@ func TestRegister_ReturnsToolNames(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Register: %v", err)
 	}
-	want := []string{"search_components", "get_component", "list_models", "get_model", "list_relationships"}
+	want := []string{"search_components", "get_component", "list_models", "get_model", "list_performance_profiles", "list_relationships"}
 	if !slices.Equal(names, want) {
 		t.Errorf("names = %v, want %v", names, want)
 	}
@@ -164,8 +170,9 @@ func TestTools_List(t *testing.T) {
 		"search_components":  {"query"},
 		"get_component":      {"id"},
 		"list_models":        nil,
-		"get_model":          {"id"},
-		"list_relationships": nil,
+		"get_model":                 {"id"},
+		"list_performance_profiles": nil,
+		"list_relationships":        nil,
 	}
 	var want []string
 	for name := range wantRequired {
