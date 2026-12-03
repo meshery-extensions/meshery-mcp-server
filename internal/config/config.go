@@ -209,7 +209,8 @@ func isLoopback(host string) bool {
 	if host == "localhost" {
 		return true
 	}
-	ip := net.ParseIP(host)
+	trimmed := strings.TrimPrefix(strings.TrimSuffix(host, "]"), "[")
+	ip := net.ParseIP(trimmed)
 	return ip != nil && ip.IsLoopback()
 }
 

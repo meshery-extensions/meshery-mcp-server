@@ -134,6 +134,8 @@ func TestLoad_Transport(t *testing.T) {
 			want:  TransportConfig{Mode: TransportHTTP, Host: defaultTransportHost, Port: 8181, AccessKey: key}},
 		{name: "IPv6 loopback", flags: Flags{Transport: str("http"), Host: str("::1")}, envKey: key,
 			want: TransportConfig{Mode: TransportHTTP, Host: "::1", Port: defaultTransportPort, AccessKey: key}},
+		{name: "bracketed IPv6 loopback", flags: Flags{Transport: str("http"), Host: str("[::1]")}, envKey: key,
+			want: TransportConfig{Mode: TransportHTTP, Host: "[::1]", Port: defaultTransportPort, AccessKey: key}},
 		{name: "host is lowercased", flags: Flags{Transport: str("http"), Host: str("LocalHost")}, envKey: key,
 			want: TransportConfig{Mode: TransportHTTP, Host: "localhost", Port: defaultTransportPort, AccessKey: key}},
 		{name: "stdio ignores host", flags: Flags{Host: str("0.0.0.0")},
