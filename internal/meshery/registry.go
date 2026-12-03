@@ -28,3 +28,7 @@ var _ tools.Registry = (*Registry)(nil)
 func (r *Registry) ListPerformanceProfiles(_ context.Context, _ string, _, _ int) ([]tools.PerformanceProfileSummary, error) {
 	return []tools.PerformanceProfileSummary{}, nil
 }
+// ListDesigns returns Meshery designs; stubbed until Meshery design API client wiring is added.
+func (r *Registry) ListDesigns(_ context.Context, _ string, _, _ int) ([]tools.DesignSummary, error) {
+	return []tools.DesignSummary{}, nil
+}

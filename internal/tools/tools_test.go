@@ -21,6 +21,7 @@ import (
 type fakeRegistry struct {
 	components    []componentv1beta3.ComponentDefinition
 	component     componentv1beta3.ComponentDefinition
+	designs       []DesignSummary
 	models        []modelv1beta1.ModelDefinition
 	model         modelv1beta1.ModelDefinition
 	relationships []relationshipv1alpha3.RelationshipDefinition
@@ -45,6 +46,12 @@ func (f *fakeRegistry) GetComponent(_ context.Context, id string) (componentv1be
 	f.calls++
 	f.gotID = id
 	return f.component, f.err
+}
+
+func (f *fakeRegistry) ListDesigns(_ context.Context, search string, page, pageSize int) ([]DesignSummary, error) {
+	f.calls++
+	f.gotQuery, f.gotPage, f.gotPageSize = search, page, pageSize
+	return f.designs, f.err
 }
 
 func (f *fakeRegistry) ListPerformanceProfiles(_ context.Context, search string, page, pageSize int) ([]PerformanceProfileSummary, error) {
@@ -159,7 +166,7 @@ func TestRegister_ReturnsToolNames(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Register: %v", err)
 	}
-	want := []string{"search_components", "get_component", "list_models", "get_model", "list_performance_profiles", "list_relationships"}
+	want := []string{"search_components", "get_component", "list_designs", "list_models", "get_model", "list_performance_profiles", "list_relationships"}
 	if !slices.Equal(names, want) {
 		t.Errorf("names = %v, want %v", names, want)
 	}
@@ -169,6 +176,7 @@ func TestTools_List(t *testing.T) {
 	wantRequired := map[string][]string{
 		"search_components":  {"query"},
 		"get_component":      {"id"},
+		"list_designs":       nil,
 		"list_models":        nil,
 		"get_model":                 {"id"},
 		"list_performance_profiles": nil,
