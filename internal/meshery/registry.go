@@ -37,4 +37,27 @@ func (r *Registry) ListEnvironments(_ context.Context, _ string, _, _ int) ([]to
 // ListConnections returns Meshery Kubernetes connections; stubbed until Meshery connection API client wiring is added.
 func (r *Registry) ListConnections(_ context.Context, _ string, _, _ int) ([]tools.ConnectionSummary, error) {
 	return nil, ErrNotImplemented("list_connections")
+// GetCluster returns cluster details; stubbed until Meshery cluster API client wiring is added.
+func (r *Registry) GetCluster(_ context.Context, _ string) (tools.ClusterSummary, error) {
+	return tools.ClusterSummary{}, ErrNotImplemented("get_cluster")
+}
+
+// ConnectCluster connects a cluster; stubbed until Meshery cluster API client wiring is added.
+func (r *Registry) ConnectCluster(_ context.Context, _ string) (tools.ClusterSummary, error) {
+	return tools.ClusterSummary{}, ErrNotImplemented("connect_cluster")
+}
+
+// DisconnectCluster disconnects a cluster; stubbed until Meshery cluster API client wiring is added.
+func (r *Registry) DisconnectCluster(_ context.Context, _ string) error {
+	return ErrNotImplemented("disconnect_cluster")
+}
+
+// GetClusterResources lists cluster resources; stubbed until Meshery cluster API client wiring is added.
+func (r *Registry) GetClusterResources(_ context.Context, _ string) ([]string, error) {
+	return nil, ErrNotImplemented("get_cluster_resources")
+}
+
+// GetClusterNodes lists cluster nodes; stubbed until Meshery cluster API client wiring is added.
+func (r *Registry) GetClusterNodes(_ context.Context, _ string) ([]string, error) {
+	return nil, ErrNotImplemented("get_cluster_nodes")
 }
