@@ -76,21 +76,6 @@ func run(boot logger.Handler) (logger.Handler, error) {
 	log.Infof("starting %s version=%s commit=%s meshery_url=%s token_configured=%t transport=%s",
 		appName, version, commitsha, cfg.Meshery.RedactedURL(), cfg.Auth.Token != "", cfg.Transport.Mode)
 
-	client := meshery.NewClient(
-		cfg.Meshery.URL,
-		string(cfg.Meshery.Token),
-		meshery.WithKeychainScope(cfg.Meshery.KeychainScope),
-		meshery.WithMaxConcurrentCalls(cfg.Meshery.MaxConcurrentCalls),
-		meshery.WithMaxRetries(cfg.Meshery.MaxRetries),
-		meshery.WithLogger(log),
-	)
-	log.Infof("meshery cloud client ready: keychain_scope=%q max_concurrent_calls=%d max_retries=%d",
-		cfg.Meshery.KeychainScope, cfg.Meshery.MaxConcurrentCalls, cfg.Meshery.MaxRetries)
-
-	// TODO: create MCP server; serve over stdio using `client`.
-	_ = client
-	return nil
-}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go func() {

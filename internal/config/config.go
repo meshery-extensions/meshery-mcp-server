@@ -16,26 +16,6 @@ import (
 )
 
 const (
-	keyMesheryURL   = "meshery.url"
-	keyMesheryToken = "meshery.token"
-
-	keyMesheryKeychainScope      = "meshery.keychain_scope"
-	keyMesheryMaxConcurrentCalls = "meshery.max_concurrent_calls"
-	keyMesheryMaxRetries         = "meshery.max_retries"
-	keyLogLevel                  = "log.level"
-
-	envMesheryURL   = "MESHERY_SERVER_URL"
-	envMesheryToken = "MESHERY_API_TOKEN" //nolint:gosec // G101: env var name, not a credential
-
-	envMesheryKeychainScope      = "MESHERY_KEYCHAIN_SCOPE"
-	envMesheryMaxConcurrentCalls = "MESHERY_MAX_CONCURRENT_CALLS"
-	envMesheryMaxRetries         = "MESHERY_MAX_RETRIES"
-	envLogLevel                  = "LOG_LEVEL"
-
-	defaultMesheryURL         = "http://localhost:9081"
-	defaultMaxConcurrentCalls = 4
-	defaultMaxRetries         = 3
-	defaultLogLevel           = LogLevelInfo
 	keyMesheryURL    = "meshery.url"
 	keyTransportMode = "transport.mode"
 	keyTransportHost = "transport.host"
@@ -106,22 +86,6 @@ type Config struct {
 	Log       LogConfig       `mapstructure:"log"`
 }
 
-// MesheryConfig describes how to reach the Meshery server and how to
-// authenticate against Meshery Cloud.
-type MesheryConfig struct {
-	URL   string `mapstructure:"url"`
-	Token Secret `mapstructure:"token"`
-
-	// KeychainScope is the narrowest keychain scope the deployment needs.
-	// Empty (the default) requests no keychain scope: unscoped tokens
-	// behave as before.
-	KeychainScope string `mapstructure:"keychain_scope"`
-
-	// MaxConcurrentCalls bounds concurrent Cloud calls per tool.
-	MaxConcurrentCalls int `mapstructure:"max_concurrent_calls"`
-
-	// MaxRetries bounds 429/503 retries per Cloud call.
-	MaxRetries int `mapstructure:"max_retries"`
 // MesheryConfig describes where the Meshery server is. It holds no identity.
 type MesheryConfig struct {
 	URL string `mapstructure:"url"`
@@ -175,10 +139,6 @@ type Flags struct {
 func Load(configPath string, flags Flags) (*Config, error) {
 	v := viper.New()
 	v.SetDefault(keyMesheryURL, defaultMesheryURL)
-	v.SetDefault(keyMesheryToken, "")
-	v.SetDefault(keyMesheryKeychainScope, "")
-	v.SetDefault(keyMesheryMaxConcurrentCalls, defaultMaxConcurrentCalls)
-	v.SetDefault(keyMesheryMaxRetries, defaultMaxRetries)
 	v.SetDefault(keyTransportMode, string(defaultTransportMode))
 	v.SetDefault(keyTransportHost, defaultTransportHost)
 	v.SetDefault(keyTransportPort, defaultTransportPort)
@@ -205,10 +165,6 @@ func Load(configPath string, flags Flags) (*Config, error) {
 	// MustBindEnv only fails when called without a key, which would be a bug
 	// here, not something a user can fix; panicking is appropriate.
 	v.MustBindEnv(keyMesheryURL, envMesheryURL)
-	v.MustBindEnv(keyMesheryToken, envMesheryToken)
-	v.MustBindEnv(keyMesheryKeychainScope, envMesheryKeychainScope)
-	v.MustBindEnv(keyMesheryMaxConcurrentCalls, envMesheryMaxConcurrentCalls)
-	v.MustBindEnv(keyMesheryMaxRetries, envMesheryMaxRetries)
 	v.MustBindEnv(keyTransportMode, envTransportMode)
 	v.MustBindEnv(keyTransportHost, envTransportHost)
 	v.MustBindEnv(keyTransportPort, envTransportPort)
@@ -293,11 +249,6 @@ func (c *Config) validate() error {
 		return ErrInvalidLogLevel(c.Log.Level)
 	}
 
-	if c.Meshery.MaxConcurrentCalls < 1 {
-		return ErrInvalidMaxConcurrentCalls(c.Meshery.MaxConcurrentCalls)
-	}
-	if c.Meshery.MaxRetries < 0 {
-		return ErrInvalidMaxRetries(c.Meshery.MaxRetries)
 	switch c.Log.Format {
 	case LogFormatText, LogFormatJSON:
 	default:
