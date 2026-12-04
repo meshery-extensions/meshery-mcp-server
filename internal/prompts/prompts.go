@@ -4,6 +4,7 @@ package prompts
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -29,7 +30,10 @@ func Register(s *mcp.Server) ([]string, error) {
 				},
 			},
 			handler: func(_ context.Context, req *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
-				goal := req.Params.Arguments["goal"]
+				goal := strings.TrimSpace(req.Params.Arguments["goal"])
+				if goal == "" {
+					return nil, fmt.Errorf("prompts: required argument %q is missing", "goal")
+				}
 				return &mcp.GetPromptResult{
 					Description: "Guided infrastructure design workflow",
 					Messages: []*mcp.PromptMessage{
@@ -52,7 +56,10 @@ func Register(s *mcp.Server) ([]string, error) {
 				},
 			},
 			handler: func(_ context.Context, req *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
-				target := req.Params.Arguments["target"]
+				target := strings.TrimSpace(req.Params.Arguments["target"])
+				if target == "" {
+					return nil, fmt.Errorf("prompts: required argument %q is missing", "target")
+				}
 				return &mcp.GetPromptResult{
 					Description: "Guided workload troubleshooting workflow",
 					Messages: []*mcp.PromptMessage{
