@@ -1,6 +1,10 @@
 package meshery
 
-import "github.com/meshery-extensions/meshery-mcp-server/internal/tools"
+import (
+	"context"
+
+	"github.com/meshery-extensions/meshery-mcp-server/internal/tools"
+)
 
 // Registry implements tools.Registry on top of a Meshery client. Each embedded
 // type owns one domain's endpoints and response mapping.
@@ -19,3 +23,8 @@ func NewRegistry(c *Client) *Registry {
 }
 
 var _ tools.Registry = (*Registry)(nil)
+
+// ListDesigns returns Meshery designs; stubbed until Meshery design API client wiring is added.
+func (r *Registry) ListDesigns(_ context.Context, _ string, _, _ int) ([]tools.DesignSummary, error) {
+	return []tools.DesignSummary{}, nil
+}
