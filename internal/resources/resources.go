@@ -10,7 +10,7 @@ import (
 
 type Resources struct{}
 
-// Register adds Meshery's MCP resources (MeshSync topology and runtime health) to s and returns their URIs.
+// Register adds Meshery's MCP resource scaffolding to s and returns their URIs.
 func Register(s *mcp.Server) ([]string, error) {
 	if s == nil {
 		return nil, fmt.Errorf("resources: mcp server is required")
@@ -24,7 +24,7 @@ func Register(s *mcp.Server) ([]string, error) {
 			res: &mcp.Resource{
 				URI:         "meshery://meshsync/topology",
 				Name:        "meshsync_topology",
-				Description: "Live infrastructure topology discovered via MeshSync.",
+				Description: "Unavailable yet: MeshSync topology resource reads are not wired to the Meshery API.",
 				MIMEType:    "application/json",
 			},
 			handler: func(_ context.Context, req *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
@@ -33,7 +33,7 @@ func Register(s *mcp.Server) ([]string, error) {
 						{
 							URI:      req.Params.URI,
 							MIMEType: "application/json",
-							Text:     `{"status":"not_connected","resources":[]}`,
+							Text:     `{"status":"unavailable","reason":"MeshSync API client not wired yet"}`,
 						},
 					},
 				}, nil
@@ -43,7 +43,7 @@ func Register(s *mcp.Server) ([]string, error) {
 			res: &mcp.Resource{
 				URI:         "meshery://runtime/health",
 				Name:        "runtime_health",
-				Description: "Runtime resource discovery and Meshery server health status.",
+				Description: "Unavailable yet: runtime health resource reads are not wired to the Meshery API.",
 				MIMEType:    "application/json",
 			},
 			handler: func(_ context.Context, req *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
@@ -52,7 +52,7 @@ func Register(s *mcp.Server) ([]string, error) {
 						{
 							URI:      req.Params.URI,
 							MIMEType: "application/json",
-							Text:     `{"status":"ok"}`,
+							Text:     `{"status":"unavailable","reason":"Meshery health API client not wired yet"}`,
 						},
 					},
 				}, nil
