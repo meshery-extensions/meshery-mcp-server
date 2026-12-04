@@ -19,6 +19,7 @@ import (
 // pass those to the AI unchanged, and wrap any other error.
 type Registry interface {
 	ComponentRegistry
+	DesignRegistry
 	EnvironmentRegistry
 	ModelRegistry
 	RelationshipRegistry
@@ -74,6 +75,7 @@ func Register(s *mcp.Server, r Registry) ([]string, error) {
 func toolsets(r Registry) []toolset {
 	return []toolset{
 		componentToolset(r),
+		designToolset(r),
 		environmentToolset(r),
 		modelToolset(r),
 		relationshipToolset(r),
