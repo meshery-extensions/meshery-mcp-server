@@ -2,10 +2,11 @@
 
 ## 1. Scope Alignment with Meshery API Constraints (#57)
 - Tools whose Meshery backend endpoints are not yet wired carry `notImplementedNote` in their MCP tool description so clients do not rely on stubbed responses.
-- Read-only registry domains (`components`, `models`, `relationships`, `designs`, `connections`, `environments`, `performance`) are isolated behind narrow interfaces in `internal/tools/`.
+- Read-only registry domains currently defined in `internal/tools/` are `components`, `models`, `relationships`, and `designs` (with `connections`, `environments`, and `performance` planned).
 
-## 2. Authentication, Configuration, and Multi-Instance Support (#13)
-- **Meshery Instance Targeting:** Configure `MESHERY_URL` and `MESHERY_TOKEN` (or CLI flags) to target any Meshery server instance.
+## 2. Authentication and Single-Instance Configuration (Multi-Instance Not Yet Implemented, #13)
+- **Meshery Instance Targeting:** Configure `MESHERY_SERVER_URL` and `MESHERY_API_TOKEN` via environment variables (neither has a CLI flag; currently one target per process).
+- **Planned Multi-Instance Support:** Named contexts (`mcp-config.yaml`), `list_contexts`, and `switch_context` are not yet implemented.
 - **Transport Modes:** `stdio` (local) and `http` (loopback-only Streamable HTTP with `MESHERY_MCP_ACCESS_KEY`).
 
 ## 3. Layer5 Cloud OAuth Readiness (#66)
