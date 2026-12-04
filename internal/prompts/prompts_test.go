@@ -30,14 +30,14 @@ func TestRegister_AddsPromptsAndValidatesArgs(t *testing.T) {
 	if err != nil {
 		t.Fatalf("s.Connect: %v", err)
 	}
-	defer ss.Close()
+	defer func() { _ = ss.Close() }()
 
 	client := mcp.NewClient(&mcp.Implementation{Name: "test-client", Version: "0.0.1"}, nil)
 	cs, err := client.Connect(ctx, ct, nil)
 	if err != nil {
 		t.Fatalf("client.Connect: %v", err)
 	}
-	defer cs.Close()
+	defer func() { _ = cs.Close() }()
 
 	listRes, err := cs.ListPrompts(ctx, nil)
 	if err != nil {
