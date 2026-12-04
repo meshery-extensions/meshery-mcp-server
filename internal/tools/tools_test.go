@@ -60,6 +60,38 @@ func (f *fakeRegistry) ListConnections(_ context.Context, search string, page, p
 	return nil, f.err
 }
 
+var _ ClusterRegistry = (*fakeRegistry)(nil)
+
+func (f *fakeRegistry) GetCluster(_ context.Context, id string) (ClusterSummary, error) {
+	f.calls++
+	f.gotID = id
+	return ClusterSummary{}, f.err
+}
+
+func (f *fakeRegistry) ConnectCluster(_ context.Context, id string) (ClusterSummary, error) {
+	f.calls++
+	f.gotID = id
+	return ClusterSummary{}, f.err
+}
+
+func (f *fakeRegistry) DisconnectCluster(_ context.Context, id string) error {
+	f.calls++
+	f.gotID = id
+	return f.err
+}
+
+func (f *fakeRegistry) GetClusterResources(_ context.Context, id string) ([]string, error) {
+	f.calls++
+	f.gotID = id
+	return nil, f.err
+}
+
+func (f *fakeRegistry) GetClusterNodes(_ context.Context, id string) ([]string, error) {
+	f.calls++
+	f.gotID = id
+	return nil, f.err
+}
+
 func (f *fakeRegistry) ListEnvironments(_ context.Context, search string, page, pageSize int) ([]EnvironmentSummary, error) {
 	f.calls++
 	f.gotQuery, f.gotPage, f.gotPageSize = search, page, pageSize

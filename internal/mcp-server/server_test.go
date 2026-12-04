@@ -27,7 +27,34 @@ func (f *fakeRegistry) ListDesigns(_ context.Context, _ string, _, _ int) ([]too
 	return nil, nil
 }
 
+var _ tools.ClusterRegistry = (*fakeRegistry)(nil)
+
 func (f *fakeRegistry) ListConnections(_ context.Context, _ string, _, _ int) ([]tools.ConnectionSummary, error) {
+	return nil, nil
+}
+
+func (f *fakeRegistry) GetCluster(ctx context.Context, _ string) (tools.ClusterSummary, error) {
+	f.record(ctx)
+	return tools.ClusterSummary{}, nil
+}
+
+func (f *fakeRegistry) ConnectCluster(ctx context.Context, _ string) (tools.ClusterSummary, error) {
+	f.record(ctx)
+	return tools.ClusterSummary{}, nil
+}
+
+func (f *fakeRegistry) DisconnectCluster(ctx context.Context, _ string) error {
+	f.record(ctx)
+	return nil
+}
+
+func (f *fakeRegistry) GetClusterResources(ctx context.Context, _ string) ([]string, error) {
+	f.record(ctx)
+	return nil, nil
+}
+
+func (f *fakeRegistry) GetClusterNodes(ctx context.Context, _ string) ([]string, error) {
+	f.record(ctx)
 	return nil, nil
 }
 
