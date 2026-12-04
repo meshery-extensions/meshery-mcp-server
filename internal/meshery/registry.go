@@ -24,7 +24,12 @@ func NewRegistry(c *Client) *Registry {
 
 var _ tools.Registry = (*Registry)(nil)
 
+// ListDesigns returns Meshery designs; stubbed until Meshery design API client wiring is added.
+func (r *Registry) ListDesigns(_ context.Context, _ string, _, _ int) ([]tools.DesignSummary, error) {
+	return []tools.DesignSummary{}, nil
+}
+
 // ListConnections returns Meshery Kubernetes connections; stubbed until Meshery connection API client wiring is added.
 func (r *Registry) ListConnections(_ context.Context, _ string, _, _ int) ([]tools.ConnectionSummary, error) {
-	return []tools.ConnectionSummary{}, nil
+	return nil, ErrNotImplemented("list_connections")
 }
