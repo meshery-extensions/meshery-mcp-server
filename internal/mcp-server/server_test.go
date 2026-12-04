@@ -23,6 +23,10 @@ import (
 
 var _ tools.Registry = (*fakeRegistry)(nil)
 
+func (f *fakeRegistry) ListDesigns(_ context.Context, _ string, _, _ int) ([]tools.DesignSummary, error) {
+	return nil, nil
+}
+
 // protocolVersions are the versions the server is tested with: 2026-07-28,
 // the current stateless revision, and 2025-11-25, the last revision with an
 // initialize handshake. The SDK serves both; serving the older one is

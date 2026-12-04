@@ -23,6 +23,7 @@ import (
 type fakeRegistry struct {
 	components    []componentv1beta3.ComponentDefinition
 	component     componentv1beta3.ComponentDefinition
+	designs       []DesignSummary
 	models        []modelv1beta1.ModelDefinition
 	model         modelv1beta1.ModelDefinition
 	relationships []relationshipv1alpha3.RelationshipDefinition
@@ -47,6 +48,12 @@ func (f *fakeRegistry) GetComponent(_ context.Context, id string) (componentv1be
 	f.calls++
 	f.gotID = id
 	return f.component, f.err
+}
+
+func (f *fakeRegistry) ListDesigns(_ context.Context, search string, page, pageSize int) ([]DesignSummary, error) {
+	f.calls++
+	f.gotQuery, f.gotPage, f.gotPageSize = search, page, pageSize
+	return f.designs, f.err
 }
 
 func (f *fakeRegistry) ListModels(_ context.Context, _ string, page, pageSize int) ([]modelv1beta1.ModelDefinition, error) {
