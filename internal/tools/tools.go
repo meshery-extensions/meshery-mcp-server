@@ -21,6 +21,7 @@ type Registry interface {
 	ComponentRegistry
 	ConnectionRegistry
 	DesignRegistry
+	EnvironmentRegistry
 	ModelRegistry
 	RelationshipRegistry
 }
@@ -77,6 +78,7 @@ func toolsets(r Registry) []toolset {
 		componentToolset(r),
 		connectionToolset(r),
 		designToolset(r),
+		environmentToolset(r),
 		modelToolset(r),
 		relationshipToolset(r),
 	}

@@ -31,6 +31,10 @@ func (f *fakeRegistry) ListConnections(_ context.Context, _ string, _, _ int) ([
 	return nil, nil
 }
 
+func (f *fakeRegistry) ListEnvironments(_ context.Context, _ string, _, _ int) ([]tools.EnvironmentSummary, error) {
+	return nil, nil
+}
+
 // protocolVersions are the versions the server is tested with: 2026-07-28,
 // the current stateless revision, and 2025-11-25, the last revision with an
 // initialize handshake. The SDK serves both; serving the older one is
@@ -141,7 +145,7 @@ func TestNewServer_LogsCapabilities(t *testing.T) {
 		if err := json.Unmarshal([]byte(line), &entry); err != nil || entry.Msg != "registered capabilities" {
 			continue
 		}
-		want := []string{"search_components", "get_component", "list_connections", "list_designs", "list_models", "get_model", "list_relationships"}
+		want := []string{"search_components", "get_component", "list_connections", "list_designs", "list_environments", "list_models", "get_model", "list_relationships"}
 		if !slices.Equal(entry.Tools, want) {
 			t.Errorf("tools = %v, want %v", entry.Tools, want)
 		}
