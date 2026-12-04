@@ -37,6 +37,8 @@ func (r *Registry) ListEnvironments(_ context.Context, _ string, _, _ int) ([]to
 // ListConnections returns Meshery Kubernetes connections; stubbed until Meshery connection API client wiring is added.
 func (r *Registry) ListConnections(_ context.Context, _ string, _, _ int) ([]tools.ConnectionSummary, error) {
 	return nil, ErrNotImplemented("list_connections")
+}
+
 // GetCluster returns cluster details; stubbed until Meshery cluster API client wiring is added.
 func (r *Registry) GetCluster(_ context.Context, _ string) (tools.ClusterSummary, error) {
 	return tools.ClusterSummary{}, ErrNotImplemented("get_cluster")

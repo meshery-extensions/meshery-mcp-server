@@ -145,7 +145,7 @@ func TestNewServer_LogsCapabilities(t *testing.T) {
 		if err := json.Unmarshal([]byte(line), &entry); err != nil || entry.Msg != "registered capabilities" {
 			continue
 		}
-		want := []string{"search_components", "get_component", "list_connections", "list_designs", "list_environments", "list_models", "get_model", "list_relationships"}
+		want := []string{"search_components", "get_component", "list_connections", "list_designs", "list_environments", "list_models", "get_model", "list_relationships", "get_cluster", "connect_cluster", "disconnect_cluster", "get_cluster_resources", "get_cluster_nodes"}
 		if !slices.Equal(entry.Tools, want) {
 			t.Errorf("tools = %v, want %v", entry.Tools, want)
 		}
