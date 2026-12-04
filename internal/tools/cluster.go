@@ -70,10 +70,12 @@ var (
 	connectClusterTool = &mcp.Tool{
 		Name:        "connect_cluster",
 		Description: "Connect a Kubernetes cluster in Meshery. " + notImplementedNote,
+		Annotations: readOnly(),
 	}
 	disconnectClusterTool = &mcp.Tool{
 		Name:        "disconnect_cluster",
 		Description: "Disconnect a Kubernetes cluster in Meshery. " + notImplementedNote,
+		Annotations: readOnly(),
 	}
 	getClusterResourcesTool = &mcp.Tool{
 		Name:        "get_cluster_resources",
