@@ -73,13 +73,17 @@ func Register(s *mcp.Server, r Registry) ([]string, error) {
 }
 
 func toolsets(r Registry) []toolset {
-	return []toolset{
+	sets := []toolset{
 		componentToolset(r),
 		designToolset(r),
 		environmentToolset(r),
 		modelToolset(r),
 		relationshipToolset(r),
 	}
+	if cr, ok := r.(ClusterRegistry); ok {
+		sets = append(sets, clusterToolset(cr))
+	}
+	return sets
 }
 
 func readOnly() *mcp.ToolAnnotations {
