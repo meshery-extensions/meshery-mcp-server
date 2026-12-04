@@ -102,6 +102,9 @@ func toolsets(r Registry) []toolset {
 		modelToolset(r),
 		relationshipToolset(r),
 	}
+	if er, ok := r.(EnvironmentRegistry); ok {
+		sets = append(sets, environmentToolset(er))
+	}
 	// Only the real Meshery registry exposes its client; test registries and
 	// other implementations simply do not advertise design tools.
 	if provider, ok := r.(interface{ Client() *meshery.Client }); ok {
