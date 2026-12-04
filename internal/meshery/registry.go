@@ -28,3 +28,8 @@ var _ tools.Registry = (*Registry)(nil)
 func (r *Registry) ListDesigns(_ context.Context, _ string, _, _ int) ([]tools.DesignSummary, error) {
 	return []tools.DesignSummary{}, nil
 }
+
+// ListEnvironments returns Meshery environments; stubbed until Meshery environment API client wiring is added.
+func (r *Registry) ListEnvironments(_ context.Context, _ string, _, _ int) ([]tools.EnvironmentSummary, error) {
+	return nil, ErrNotImplemented("list_environments")
+}

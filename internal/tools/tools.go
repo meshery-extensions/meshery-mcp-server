@@ -20,6 +20,7 @@ import (
 type Registry interface {
 	ComponentRegistry
 	DesignRegistry
+	EnvironmentRegistry
 	ModelRegistry
 	RelationshipRegistry
 }
@@ -75,6 +76,7 @@ func toolsets(r Registry) []toolset {
 	return []toolset{
 		componentToolset(r),
 		designToolset(r),
+		environmentToolset(r),
 		modelToolset(r),
 		relationshipToolset(r),
 	}
