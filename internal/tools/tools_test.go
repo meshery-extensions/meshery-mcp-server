@@ -14,6 +14,8 @@ import (
 	modelv1beta1 "github.com/meshery/schemas/models/v1beta1/model"
 	componentv1beta3 "github.com/meshery/schemas/models/v1beta3/component"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/meshery-extensions/meshery-mcp-server/internal/meshery"
 )
 
 // fakeRegistry implements Registry. Each method records that it was called
@@ -54,50 +56,6 @@ func (f *fakeRegistry) ListDesigns(_ context.Context, search string, page, pageS
 	return f.designs, f.err
 }
 
-func (f *fakeRegistry) ListConnections(_ context.Context, search string, page, pageSize int) ([]ConnectionSummary, error) {
-	f.calls++
-	f.gotQuery, f.gotPage, f.gotPageSize = search, page, pageSize
-	return nil, f.err
-}
-
-var _ ClusterRegistry = (*fakeRegistry)(nil)
-
-func (f *fakeRegistry) GetCluster(_ context.Context, id string) (ClusterSummary, error) {
-	f.calls++
-	f.gotID = id
-	return ClusterSummary{}, f.err
-}
-
-func (f *fakeRegistry) ConnectCluster(_ context.Context, id string) (ClusterSummary, error) {
-	f.calls++
-	f.gotID = id
-	return ClusterSummary{}, f.err
-}
-
-func (f *fakeRegistry) DisconnectCluster(_ context.Context, id string) error {
-	f.calls++
-	f.gotID = id
-	return f.err
-}
-
-func (f *fakeRegistry) GetClusterResources(_ context.Context, id string) ([]string, error) {
-	f.calls++
-	f.gotID = id
-	return nil, f.err
-}
-
-func (f *fakeRegistry) GetClusterNodes(_ context.Context, id string) ([]string, error) {
-	f.calls++
-	f.gotID = id
-	return nil, f.err
-}
-
-func (f *fakeRegistry) ListEnvironments(_ context.Context, search string, page, pageSize int) ([]EnvironmentSummary, error) {
-	f.calls++
-	f.gotQuery, f.gotPage, f.gotPageSize = search, page, pageSize
-	return nil, f.err
-}
-
 func (f *fakeRegistry) ListModels(_ context.Context, _ string, page, pageSize int) ([]modelv1beta1.ModelDefinition, error) {
 	f.calls++
 	f.gotPage, f.gotPageSize = page, pageSize
@@ -115,6 +73,15 @@ func (f *fakeRegistry) ListRelationships(_ context.Context, model string) ([]rel
 	f.gotModel = model
 	return f.relationships, f.err
 }
+
+// designRegistry is a fakeRegistry that also exposes a Meshery client, as the
+// real meshery.Registry does, so toolsets includes the design toolset.
+type designRegistry struct {
+	*fakeRegistry
+	client *meshery.Client
+}
+
+func (d *designRegistry) Client() *meshery.Client { return d.client }
 
 // mustUUID parses a UUID literal for test fixtures.
 func mustUUID(t *testing.T, s string) uuid.UUID {
@@ -204,7 +171,26 @@ func TestRegister_ReturnsToolNames(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Register: %v", err)
 	}
-	want := []string{"search_components", "get_component", "list_connections", "list_designs", "list_environments", "list_models", "get_model", "list_relationships", "get_cluster", "connect_cluster", "disconnect_cluster", "get_cluster_resources", "get_cluster_nodes"}
+	want := []string{"search_components", "get_component", "list_models", "get_model", "list_relationships"}
+	if !slices.Equal(names, want) {
+		t.Errorf("names = %v, want %v", names, want)
+	}
+}
+
+func TestRegister_IncludesDesignTools(t *testing.T) {
+	r := &designRegistry{
+		fakeRegistry: &fakeRegistry{},
+		client:       meshery.NewClient("http://localhost", "test-token"),
+	}
+	names, err := Register(newServer(), r)
+	if err != nil {
+		t.Fatalf("Register: %v", err)
+	}
+	want := []string{
+		"search_components", "get_component", "list_models", "get_model",
+		"list_relationships", "list_designs", "get_design", "create_design",
+		"deploy_design", "undeploy_design", "delete_design",
+	}
 	if !slices.Equal(names, want) {
 		t.Errorf("names = %v, want %v", names, want)
 	}
@@ -212,19 +198,11 @@ func TestRegister_ReturnsToolNames(t *testing.T) {
 
 func TestTools_List(t *testing.T) {
 	wantRequired := map[string][]string{
-		"search_components":     {"query"},
-		"get_component":         {"id"},
-		"get_cluster":           {"id"},
-		"connect_cluster":       {"id"},
-		"disconnect_cluster":    {"id"},
-		"get_cluster_resources": {"id"},
-		"get_cluster_nodes":     {"id"},
-		"list_connections":      nil,
-		"list_designs":          nil,
-		"list_environments":     nil,
-		"list_models":           nil,
-		"get_model":             {"id"},
-		"list_relationships":    nil,
+		"search_components":  {"query"},
+		"get_component":      {"id"},
+		"list_models":        nil,
+		"get_model":          {"id"},
+		"list_relationships": nil,
 	}
 	var want []string
 	for name := range wantRequired {
@@ -317,6 +295,31 @@ func TestTools_Call(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestTools_PendingConfirmationIsStructuredResult(t *testing.T) {
+	// The client URL is unreachable: a confirmation gate must not make a
+	// Meshery request.
+	r := &designRegistry{
+		fakeRegistry: &fakeRegistry{},
+		client:       meshery.NewClient("http://127.0.0.1:1", "test-token"),
+	}
+	cs := connect(t, r, protocolVersions[0])
+
+	res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{
+		Name:      "deploy_design",
+		Arguments: map[string]any{"design_id": "d1", "cluster_id": "c1"},
+	})
+	if err != nil {
+		t.Fatalf("CallTool: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("pending confirmation should be a structured result, got error: %+v", res.Content)
+	}
+	got, _ := json.Marshal(res.StructuredContent)
+	if !strings.Contains(string(got), "pending_confirmation") {
+		t.Errorf("structured content = %s, want pending_confirmation", got)
 	}
 }
 

@@ -27,41 +27,6 @@ func (f *fakeRegistry) ListDesigns(_ context.Context, _ string, _, _ int) ([]too
 	return nil, nil
 }
 
-var _ tools.ClusterRegistry = (*fakeRegistry)(nil)
-
-func (f *fakeRegistry) ListConnections(_ context.Context, _ string, _, _ int) ([]tools.ConnectionSummary, error) {
-	return nil, nil
-}
-
-func (f *fakeRegistry) GetCluster(ctx context.Context, _ string) (tools.ClusterSummary, error) {
-	f.record(ctx)
-	return tools.ClusterSummary{}, nil
-}
-
-func (f *fakeRegistry) ConnectCluster(ctx context.Context, _ string) (tools.ClusterSummary, error) {
-	f.record(ctx)
-	return tools.ClusterSummary{}, nil
-}
-
-func (f *fakeRegistry) DisconnectCluster(ctx context.Context, _ string) error {
-	f.record(ctx)
-	return nil
-}
-
-func (f *fakeRegistry) GetClusterResources(ctx context.Context, _ string) ([]string, error) {
-	f.record(ctx)
-	return nil, nil
-}
-
-func (f *fakeRegistry) GetClusterNodes(ctx context.Context, _ string) ([]string, error) {
-	f.record(ctx)
-	return nil, nil
-}
-
-func (f *fakeRegistry) ListEnvironments(_ context.Context, _ string, _, _ int) ([]tools.EnvironmentSummary, error) {
-	return nil, nil
-}
-
 // protocolVersions are the versions the server is tested with: 2026-07-28,
 // the current stateless revision, and 2025-11-25, the last revision with an
 // initialize handshake. The SDK serves both; serving the older one is
@@ -172,7 +137,7 @@ func TestNewServer_LogsCapabilities(t *testing.T) {
 		if err := json.Unmarshal([]byte(line), &entry); err != nil || entry.Msg != "registered capabilities" {
 			continue
 		}
-		want := []string{"search_components", "get_component", "list_connections", "list_designs", "list_environments", "list_models", "get_model", "list_relationships", "get_cluster", "connect_cluster", "disconnect_cluster", "get_cluster_resources", "get_cluster_nodes"}
+		want := []string{"search_components", "get_component", "list_models", "get_model", "list_relationships"}
 		if !slices.Equal(entry.Tools, want) {
 			t.Errorf("tools = %v, want %v", entry.Tools, want)
 		}
