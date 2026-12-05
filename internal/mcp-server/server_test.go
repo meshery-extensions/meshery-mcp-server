@@ -27,6 +27,10 @@ func (f *fakeRegistry) ListDesigns(_ context.Context, _ string, _, _ int) ([]too
 	return nil, nil
 }
 
+func (f *fakeRegistry) ListPerformanceProfiles(_ context.Context, _ string, _, _ int) ([]tools.PerformanceProfileSummary, error) {
+	return nil, nil
+}
+
 var _ tools.ClusterRegistry = (*fakeRegistry)(nil)
 
 func (f *fakeRegistry) ListConnections(_ context.Context, _ string, _, _ int) ([]tools.ConnectionSummary, error) {

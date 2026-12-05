@@ -23,6 +23,7 @@ type Registry interface {
 	DesignRegistry
 	EnvironmentRegistry
 	ModelRegistry
+	PerformanceRegistry
 	RelationshipRegistry
 }
 
