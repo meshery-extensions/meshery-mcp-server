@@ -54,7 +54,45 @@ func (f *fakeRegistry) ListDesigns(_ context.Context, search string, page, pageS
 	return f.designs, f.err
 }
 
-func (f *fakeRegistry) ListPerformanceProfiles(_ context.Context, search string, page, pageSize int) ([]PerformanceProfileSummary, error) {
+func (f *fakeRegistry) ListConnections(_ context.Context, search string, page, pageSize int) ([]ConnectionSummary, error) {
+	f.calls++
+	f.gotQuery, f.gotPage, f.gotPageSize = search, page, pageSize
+	return nil, f.err
+}
+
+var _ ClusterRegistry = (*fakeRegistry)(nil)
+
+func (f *fakeRegistry) GetCluster(_ context.Context, id string) (ClusterSummary, error) {
+	f.calls++
+	f.gotID = id
+	return ClusterSummary{}, f.err
+}
+
+func (f *fakeRegistry) ConnectCluster(_ context.Context, id string) (ClusterSummary, error) {
+	f.calls++
+	f.gotID = id
+	return ClusterSummary{}, f.err
+}
+
+func (f *fakeRegistry) DisconnectCluster(_ context.Context, id string) error {
+	f.calls++
+	f.gotID = id
+	return f.err
+}
+
+func (f *fakeRegistry) GetClusterResources(_ context.Context, id string) ([]string, error) {
+	f.calls++
+	f.gotID = id
+	return nil, f.err
+}
+
+func (f *fakeRegistry) GetClusterNodes(_ context.Context, id string) ([]string, error) {
+	f.calls++
+	f.gotID = id
+	return nil, f.err
+}
+
+func (f *fakeRegistry) ListEnvironments(_ context.Context, search string, page, pageSize int) ([]EnvironmentSummary, error) {
 	f.calls++
 	f.gotQuery, f.gotPage, f.gotPageSize = search, page, pageSize
 	return nil, f.err
@@ -64,6 +102,12 @@ func (f *fakeRegistry) ListModels(_ context.Context, _ string, page, pageSize in
 	f.calls++
 	f.gotPage, f.gotPageSize = page, pageSize
 	return f.models, f.err
+}
+
+func (f *fakeRegistry) ListPerformanceProfiles(_ context.Context, search string, page, pageSize int) ([]PerformanceProfileSummary, error) {
+	f.calls++
+	f.gotQuery, f.gotPage, f.gotPageSize = search, page, pageSize
+	return nil, f.err
 }
 
 func (f *fakeRegistry) GetModel(_ context.Context, id string) (modelv1beta1.ModelDefinition, error) {
@@ -166,7 +210,7 @@ func TestRegister_ReturnsToolNames(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Register: %v", err)
 	}
-	want := []string{"search_components", "get_component", "list_designs", "list_models", "get_model", "list_performance_profiles", "list_relationships"}
+	want := []string{"search_components", "get_component", "list_connections", "list_designs", "list_environments", "list_models", "get_model", "list_performance_profiles", "list_relationships", "get_cluster", "connect_cluster", "disconnect_cluster", "get_cluster_resources", "get_cluster_nodes"}
 	if !slices.Equal(names, want) {
 		t.Errorf("names = %v, want %v", names, want)
 	}
@@ -176,7 +220,14 @@ func TestTools_List(t *testing.T) {
 	wantRequired := map[string][]string{
 		"search_components":         {"query"},
 		"get_component":             {"id"},
+		"get_cluster":               {"id"},
+		"connect_cluster":           {"id"},
+		"disconnect_cluster":        {"id"},
+		"get_cluster_resources":     {"id"},
+		"get_cluster_nodes":         {"id"},
+		"list_connections":          nil,
 		"list_designs":              nil,
+		"list_environments":         nil,
 		"list_models":               nil,
 		"get_model":                 {"id"},
 		"list_performance_profiles": nil,
