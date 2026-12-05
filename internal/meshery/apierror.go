@@ -127,5 +127,12 @@ func redact(token, text string) string {
 	if token == "" {
 		return text
 	}
-	return strings.ReplaceAll(text, token, "[REDACTED]")
+	text = strings.ReplaceAll(text, token, "[REDACTED]")
+	if b, err := json.Marshal(token); err == nil && len(b) >= 2 {
+		escaped := string(b[1 : len(b)-1])
+		if escaped != "" && escaped != token {
+			text = strings.ReplaceAll(text, escaped, "[REDACTED]")
+		}
+	}
+	return text
 }

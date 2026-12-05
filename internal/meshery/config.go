@@ -66,6 +66,7 @@ func New(cfg Config) (*Client, error) {
 		userAgent:     normalized.UserAgent,
 		authMode:      normalized.AuthMode,
 		provider:      normalized.Provider,
+		startupToken:  normalized.Token,
 		authHeader:    "Authorization",
 		authValue:     func(token string) string { return "Bearer " + token },
 	}
