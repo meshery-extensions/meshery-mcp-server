@@ -38,3 +38,9 @@ log:
   level: info
   # text (development) or json (log collectors).   Env: LOG_FORMAT
   format: text
+
+tools:
+  # Optional list of toolsets to expose (empty = all):
+  # components, connections, designs, environments, models, relationships, clusters.
+  #                                       Flag: --toolsets  Env: MESHERY_MCP_TOOLSETS
+  toolsets: []

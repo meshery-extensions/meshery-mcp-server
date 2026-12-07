@@ -14,6 +14,7 @@ meshery-mcp-server reads its configuration once, at startup. To change a setting
 | HTTP access key | | `MESHERY_MCP_ACCESS_KEY` | *(not allowed)* | *(none)* | At least 32 characters; required for `http` |
 | Log level | | `LOG_LEVEL` | `log.level` | `info` | `debug`, `info`, `warn`, `error` (case-insensitive) |
 | Log format | | `LOG_FORMAT` | `log.format` | `text` | `text`, `json` (case-insensitive) |
+| Enabled toolsets | `--toolsets` | `MESHERY_MCP_TOOLSETS` | `tools.toolsets` | *(all)* | Comma-separated (env/flag) or YAML list of: `components`, `connections`, `designs`, `environments`, `models`, `relationships`, `clusters` |
 
 The **Meshery server URL** is the address of the Meshery server this MCP server sends requests to. It is not an address this server listens on.
 
@@ -23,6 +24,8 @@ The **transport** is how MCP clients reach this server:
 - `http`: the server listens for [Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http) at `http://<host>:<port>/mcp`, on a loopback address only, and every request must carry the **HTTP access key**. See [Over HTTP (localhost)](#over-http-localhost). The deprecated HTTP+SSE transport is not supported.
 
 **HTTP host**, **HTTP port** and **HTTP access key** apply to the `http` transport only; the access key is not even read otherwise.
+
+**Enabled toolsets** controls which tool domains are registered at startup (empty or unset registers all toolsets; unrecognized names fail startup). This is deployment-level capability scoping to reduce client context size or hide unneeded toolsets, not per-user authorization or RBAC.
 
 The **token** is how the server identifies itself to Meshery:
 
@@ -252,6 +255,7 @@ Configuration problems and HTTP listen failures stop the server at startup; a sl
 | `meshery-mcp-server-1021` | HTTP access key is required | `RunHTTP` was called without an access key (config validation normally catches this first) | Set `MESHERY_MCP_ACCESS_KEY` |
 | `meshery-mcp-server-1022` | HTTP server did not shut down cleanly | Requests were still running when the 5-second shutdown timeout ended | None needed; remaining connections were closed |
 | `meshery-mcp-server-1023` | Invalid log format | `LOG_FORMAT` / `log.format` is not a supported format | Use `text` or `json` |
+| `meshery-mcp-server-1029` | Invalid MCP toolset | `--toolsets`, `MESHERY_MCP_TOOLSETS`, or `tools.toolsets` contains an unrecognized name | Use any of: `components`, `connections`, `designs`, `environments`, `models`, `relationships`, `clusters` |
 
 Logs and error messages never include the token, the access key, or any password embedded in the URL: the startup line logs the URL with the password replaced by `xxxxx`.
 

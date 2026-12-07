@@ -152,6 +152,7 @@ The server works with no configuration if Meshery runs at `http://localhost:9081
 | `MESHERY_MCP_ACCESS_KEY` | *(none)* | HTTP only, required: the bearer token clients must send. Environment only |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
 | `LOG_FORMAT` | `text` | `text` for development, `json` for log collectors |
+| `MESHERY_MCP_TOOLSETS` | *(all)* | Comma-separated toolsets to expose (`components`, `connections`, `designs`, `environments`, `models`, `relationships`, `clusters`); also `--toolsets` |
 
 To use a config file instead:
 
