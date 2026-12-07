@@ -2,6 +2,7 @@ package tools
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/meshery/meshkit/errors"
 )
@@ -16,6 +17,7 @@ const (
 	ErrListModelsCode        = "meshery-mcp-server-1006"
 	ErrGetModelCode          = "meshery-mcp-server-1007"
 	ErrListRelationshipsCode = "meshery-mcp-server-1008"
+	ErrUnknownToolsetCode    = "meshery-mcp-server-1028"
 )
 
 // fromRegistry returns a registry error to the AI. A MeshKit error already
@@ -109,4 +111,13 @@ func ErrListRelationships(err error) error {
 		[]string{fmt.Sprintf("Listing relationships failed: %v", err)},
 		[]string{"The Meshery server returned an error or could not be reached"},
 		[]string{"Check that the Meshery server is running and reachable, then try again"})
+}
+
+// ErrUnknownToolset is returned when RegisterToolsets is given an unrecognized toolset name.
+func ErrUnknownToolset(name string) error {
+	return errors.New(ErrUnknownToolsetCode, errors.Alert,
+		[]string{"Unknown MCP toolset"},
+		[]string{fmt.Sprintf("Toolset %q is not recognized", name)},
+		[]string{"An unsupported toolset name was passed to tools.RegisterToolsets"},
+		[]string{"Use one of: " + strings.Join(ValidToolsets(), ", ")})
 }

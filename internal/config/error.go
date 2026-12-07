@@ -2,8 +2,11 @@ package config
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/meshery/meshkit/errors"
+
+	"github.com/meshery-extensions/meshery-mcp-server/internal/tools"
 )
 
 const (
@@ -18,6 +21,7 @@ const (
 	ErrAccessKeyRequiredCode     = "meshery-mcp-server-1018"
 	ErrAccessKeyInConfigFileCode = "meshery-mcp-server-1019"
 	ErrInvalidLogFormatCode      = "meshery-mcp-server-1023"
+	ErrInvalidToolsetCode        = "meshery-mcp-server-1029"
 )
 
 // ErrReadConfigFile is returned when the --config file cannot be read or parsed.
@@ -123,4 +127,14 @@ func ErrInvalidLogFormat(format string) error {
 		[]string{fmt.Sprintf("Log format %q is not supported", format)},
 		[]string{"LOG_FORMAT or log.format has a typo"},
 		[]string{"Set LOG_FORMAT to text or json"})
+}
+
+// ErrInvalidToolset is returned when --toolsets / MESHERY_MCP_TOOLSETS /
+// tools.toolsets contains an unrecognized toolset name.
+func ErrInvalidToolset(name string) error {
+	return errors.New(ErrInvalidToolsetCode, errors.Alert,
+		[]string{"Invalid MCP toolset"},
+		[]string{fmt.Sprintf("Toolset %q is not supported", name)},
+		[]string{"--toolsets, MESHERY_MCP_TOOLSETS or tools.toolsets contains an unrecognized toolset name"},
+		[]string{"Use a comma-separated list of: " + strings.Join(tools.ValidToolsets(), ", ")})
 }

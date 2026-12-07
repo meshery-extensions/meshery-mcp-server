@@ -13,6 +13,8 @@ import (
 	"strings"
 
 	"github.com/spf13/viper"
+
+	"github.com/meshery-extensions/meshery-mcp-server/internal/tools"
 )
 
 const (
@@ -22,6 +24,7 @@ const (
 	keyTransportPort = "transport.port"
 	keyLogLevel      = "log.level"
 	keyLogFormat     = "log.format"
+	keyToolsToolsets = "tools.toolsets"
 
 	envMesheryURL    = "MESHERY_SERVER_URL"
 	envMesheryToken  = "MESHERY_API_TOKEN" //nolint:gosec // G101: env var name, not a credential
@@ -31,6 +34,7 @@ const (
 	envAccessKey     = "MESHERY_MCP_ACCESS_KEY" //nolint:gosec // G101: env var name, not a credential
 	envLogLevel      = "LOG_LEVEL"
 	envLogFormat     = "LOG_FORMAT"
+	envToolsToolsets = "MESHERY_MCP_TOOLSETS"
 
 	defaultMesheryURL    = "http://localhost:9081"
 	defaultTransportMode = TransportStdio
@@ -84,6 +88,7 @@ type Config struct {
 	Auth      AuthConfig      `mapstructure:"auth"`
 	Transport TransportConfig `mapstructure:"transport"`
 	Log       LogConfig       `mapstructure:"log"`
+	Tools     ToolsConfig     `mapstructure:"tools"`
 }
 
 // MesheryConfig describes where the Meshery server is. It holds no identity.
@@ -126,12 +131,19 @@ type LogConfig struct {
 	Format string `mapstructure:"format"` // one of the LogFormat* constants
 }
 
+// ToolsConfig controls which MCP toolsets are exposed. An empty Toolsets slice
+// exposes every available toolset.
+type ToolsConfig struct {
+	Toolsets []string `mapstructure:"toolsets"`
+}
+
 // Flags holds command-line overrides. A nil field was not given on the
 // command line. Flags take precedence over environment variables.
 type Flags struct {
 	Transport *string
 	Host      *string
 	Port      *int
+	Toolsets  *string
 }
 
 // Load builds the configuration. configPath is optional; an empty string
@@ -144,6 +156,7 @@ func Load(configPath string, flags Flags) (*Config, error) {
 	v.SetDefault(keyTransportPort, defaultTransportPort)
 	v.SetDefault(keyLogLevel, defaultLogLevel)
 	v.SetDefault(keyLogFormat, defaultLogFormat)
+	v.SetDefault(keyToolsToolsets, []string{})
 
 	if configPath != "" {
 		v.SetConfigFile(configPath)
@@ -170,6 +183,7 @@ func Load(configPath string, flags Flags) (*Config, error) {
 	v.MustBindEnv(keyTransportPort, envTransportPort)
 	v.MustBindEnv(keyLogLevel, envLogLevel)
 	v.MustBindEnv(keyLogFormat, envLogFormat)
+	v.MustBindEnv(keyToolsToolsets, envToolsToolsets)
 
 	// Set has the highest precedence in Viper, above environment variables.
 	if flags.Transport != nil {
@@ -180,6 +194,9 @@ func Load(configPath string, flags Flags) (*Config, error) {
 	}
 	if flags.Port != nil {
 		v.Set(keyTransportPort, *flags.Port)
+	}
+	if flags.Toolsets != nil {
+		v.Set(keyToolsToolsets, *flags.Toolsets)
 	}
 
 	var cfg Config
@@ -194,6 +211,7 @@ func Load(configPath string, flags Flags) (*Config, error) {
 	}
 	cfg.Log.Level = strings.ToLower(strings.TrimSpace(cfg.Log.Level))
 	cfg.Log.Format = strings.ToLower(strings.TrimSpace(cfg.Log.Format))
+	cfg.Tools.Toolsets = normalizeToolsets(cfg.Tools.Toolsets)
 
 	if err := cfg.validate(); err != nil {
 		return nil, err
@@ -254,5 +272,35 @@ func (c *Config) validate() error {
 	default:
 		return ErrInvalidLogFormat(c.Log.Format)
 	}
+
+	known := make(map[string]bool, len(tools.ValidToolsets()))
+	for _, ts := range tools.ValidToolsets() {
+		known[ts] = true
+	}
+	for _, ts := range c.Tools.Toolsets {
+		if !known[ts] {
+			return ErrInvalidToolset(ts)
+		}
+	}
 	return nil
+}
+
+func normalizeToolsets(raw []string) []string {
+	if len(raw) == 0 {
+		return nil
+	}
+	seen := make(map[string]bool, len(raw))
+	out := make([]string, 0, len(raw))
+	for _, item := range raw {
+		name := strings.ToLower(strings.TrimSpace(item))
+		if name == "" || seen[name] {
+			continue
+		}
+		seen[name] = true
+		out = append(out, name)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }

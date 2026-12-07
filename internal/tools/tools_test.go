@@ -361,3 +361,90 @@ func TestTools_RegistryErrorIsToolError(t *testing.T) {
 		})
 	}
 }
+
+func TestRegisterToolsets(t *testing.T) {
+	t.Run("empty list registers all toolsets", func(t *testing.T) {
+		all, err := Register(newServer(), &fakeRegistry{})
+		if err != nil {
+			t.Fatalf("Register: %v", err)
+		}
+		got, err := RegisterToolsets(newServer(), &fakeRegistry{}, nil)
+		if err != nil {
+			t.Fatalf("RegisterToolsets: %v", err)
+		}
+		if !slices.Equal(got, all) {
+			t.Errorf("got = %v, want %v", got, all)
+		}
+	})
+
+	t.Run("filters and deduplicates with whitespace and mixed case", func(t *testing.T) {
+		got, err := RegisterToolsets(newServer(), &fakeRegistry{}, []string{" Models ", "designs", "models", ""})
+		if err != nil {
+			t.Fatalf("RegisterToolsets: %v", err)
+		}
+		want := []string{"list_designs", "list_models", "get_model"}
+		if !slices.Equal(got, want) {
+			t.Errorf("got = %v, want %v", got, want)
+		}
+	})
+
+	t.Run("unknown toolset returns ErrUnknownToolsetCode", func(t *testing.T) {
+		_, err := RegisterToolsets(newServer(), &fakeRegistry{}, []string{"models", "nonexistent"})
+		wantError(t, err, ErrUnknownToolsetCode, "nonexistent")
+	})
+
+	t.Run("nil server or nil registry still fails", func(t *testing.T) {
+		if _, err := RegisterToolsets(nil, &fakeRegistry{}, []string{"models"}); err == nil {
+			t.Fatal("want error for nil server")
+		}
+		if _, err := RegisterToolsets(newServer(), nil, []string{"models"}); err == nil {
+			t.Fatal("want error for nil registry")
+		}
+	})
+
+	t.Run("each valid toolset registers at least one tool", func(t *testing.T) {
+		for _, ts := range ValidToolsets() {
+			got, err := RegisterToolsets(newServer(), &fakeRegistry{}, []string{ts})
+			if err != nil {
+				t.Fatalf("RegisterToolsets(%q): %v", ts, err)
+			}
+			if len(got) == 0 {
+				t.Errorf("toolset %q registered 0 tools", ts)
+			}
+		}
+	})
+}
+
+func TestValidToolsets_MatchesToolsets(t *testing.T) {
+	sets := toolsets(&fakeRegistry{})
+	want := make([]string, 0, len(sets))
+	for _, ts := range sets {
+		want = append(want, ts.name)
+	}
+	got := ValidToolsets()
+	if !slices.Equal(got, want) {
+		t.Errorf("ValidToolsets() = %v, want %v (keep in sync with toolsets())", got, want)
+	}
+}
+
+func TestToolErrorCodes_Unique(t *testing.T) {
+	codes := []string{
+		ErrServerRequiredCode,
+		ErrRegistryRequiredCode,
+		ErrRequiredArgumentCode,
+		ErrNegativeArgumentCode,
+		ErrSearchComponentsCode,
+		ErrGetComponentCode,
+		ErrListModelsCode,
+		ErrGetModelCode,
+		ErrListRelationshipsCode,
+		ErrUnknownToolsetCode,
+	}
+	seen := make(map[string]bool, len(codes))
+	for _, code := range codes {
+		if seen[code] {
+			t.Errorf("duplicate error code %q", code)
+		}
+		seen[code] = true
+	}
+}

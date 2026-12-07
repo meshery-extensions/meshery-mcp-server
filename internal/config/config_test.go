@@ -335,3 +335,82 @@ func TestLoad_LogFormat(t *testing.T) {
 		})
 	}
 }
+
+func TestLoad_Toolsets(t *testing.T) {
+	tests := []struct {
+		name     string
+		env      string
+		fileYAML string
+		flag     *string
+		want     []string
+		wantErr  string
+	}{
+		{name: "defaults to empty (all)", want: nil},
+		{name: "env comma-separated with whitespace and duplicates", env: " Models , designs , models ", want: []string{"models", "designs"}},
+		{name: "yaml list", fileYAML: "tools:\n  toolsets:\n    - components\n    - relationships\n", want: []string{"components", "relationships"}},
+		{name: "env beats file", env: "designs", fileYAML: "tools:\n  toolsets:\n    - models\n", want: []string{"designs"}},
+		{name: "flag beats env and file", env: "designs", fileYAML: "tools:\n  toolsets:\n    - models\n", flag: new("clusters"), want: []string{"clusters"}},
+		{name: "explicit empty flag resets to all", env: "designs", fileYAML: "tools:\n  toolsets:\n    - models\n", flag: new(""), want: nil},
+		{name: "empty env is unset, file applies", env: "", fileYAML: "tools:\n  toolsets:\n    - models\n", want: []string{"models"}},
+		{name: "invalid toolset rejected", env: "models,unknown", wantErr: "Invalid MCP toolset"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv(envMesheryURL, "")
+			t.Setenv(envMesheryToken, "")
+			t.Setenv(envLogLevel, "")
+			t.Setenv(envLogFormat, "")
+			t.Setenv(envToolsToolsets, tt.env)
+			clearTransportEnv(t)
+
+			path := ""
+			if tt.fileYAML != "" {
+				path = writeConfigFile(t, tt.fileYAML)
+			}
+
+			cfg, err := Load(path, Flags{Toolsets: tt.flag})
+			if tt.wantErr != "" {
+				if err == nil || errors.GetSDescription(err) != tt.wantErr {
+					t.Fatalf("want error %q, got %v", tt.wantErr, err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if len(cfg.Tools.Toolsets) != len(tt.want) {
+				t.Fatalf("Toolsets = %v, want %v", cfg.Tools.Toolsets, tt.want)
+			}
+			for i := range tt.want {
+				if cfg.Tools.Toolsets[i] != tt.want[i] {
+					t.Errorf("Toolsets[%d] = %q, want %q", i, cfg.Tools.Toolsets[i], tt.want[i])
+				}
+			}
+		})
+	}
+}
+
+func TestConfigErrorCodes_Unique(t *testing.T) {
+	codes := []string{
+		ErrReadConfigFileCode,
+		ErrDecodeConfigCode,
+		ErrInvalidMesheryURLCode,
+		ErrInvalidLogLevelCode,
+		ErrTokenInConfigFileCode,
+		ErrInvalidTransportCode,
+		ErrNonLoopbackHostCode,
+		ErrInvalidPortCode,
+		ErrAccessKeyRequiredCode,
+		ErrAccessKeyInConfigFileCode,
+		ErrInvalidLogFormatCode,
+		ErrInvalidToolsetCode,
+	}
+	seen := make(map[string]bool, len(codes))
+	for _, code := range codes {
+		if seen[code] {
+			t.Errorf("duplicate error code %q", code)
+		}
+		seen[code] = true
+	}
+}

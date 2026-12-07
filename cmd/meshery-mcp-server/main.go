@@ -49,6 +49,7 @@ func run(boot logger.Handler) (logger.Handler, error) {
 	transport := flag.String("transport", "", "stdio or http (default stdio; env MESHERY_MCP_TRANSPORT)")
 	host := flag.String("host", "", "http only: loopback address to listen on (default 127.0.0.1; env MESHERY_MCP_HOST)")
 	port := flag.Int("port", 0, "http only: port to listen on (default 8080; env MESHERY_MCP_PORT)")
+	toolsets := flag.String("toolsets", "", "comma-separated toolsets to enable (default all; env MESHERY_MCP_TOOLSETS)")
 	flag.Parse()
 
 	// Only flags given on the command line override the environment and file.
@@ -61,6 +62,8 @@ func run(boot logger.Handler) (logger.Handler, error) {
 			flags.Host = host
 		case "port":
 			flags.Port = port
+		case "toolsets":
+			flags.Toolsets = toolsets
 		}
 	})
 
@@ -90,6 +93,7 @@ func run(boot logger.Handler) (logger.Handler, error) {
 		Version:     version,
 		Logger:      sdkLog,
 		Registry:    meshery.NewRegistry(meshery.NewClient(cfg.Meshery.URL)),
+		Toolsets:    cfg.Tools.Toolsets,
 		Credentials: auth.Resolver(cfg.Auth),
 	}
 
