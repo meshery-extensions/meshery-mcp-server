@@ -7,6 +7,7 @@ package config
 
 import (
 	"fmt"
+	"math"
 	"net"
 	"net/url"
 	"os"
@@ -197,6 +198,12 @@ func Load(configPath string, flags Flags) (*Config, error) {
 	}
 	if flags.Toolsets != nil {
 		v.Set(keyToolsToolsets, *flags.Toolsets)
+	}
+
+	// Unmarshal decodes weakly and would truncate a file value such as 8080.5
+	// to 8080, which then passes the range check.
+	if f, ok := v.Get(keyTransportPort).(float64); ok && f != math.Trunc(f) {
+		return nil, ErrInvalidPort(f)
 	}
 
 	var cfg Config
