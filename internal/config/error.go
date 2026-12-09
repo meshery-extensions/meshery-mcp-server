@@ -101,12 +101,13 @@ func ErrNonLoopbackHost(host string) error {
 		[]string{"Set --host / MESHERY_MCP_HOST to 127.0.0.1, ::1 or localhost"})
 }
 
-// ErrInvalidPort is returned when the http transport port is out of range.
-func ErrInvalidPort(port int) error {
+// ErrInvalidPort is returned when the http transport port is out of range or
+// not a whole number.
+func ErrInvalidPort(port any) error {
 	return errors.New(ErrInvalidPortCode, errors.Alert,
 		[]string{"Invalid port"},
-		[]string{fmt.Sprintf("Port %d is outside 1-65535", port)},
-		[]string{"--port, MESHERY_MCP_PORT or transport.port is out of range"},
+		[]string{fmt.Sprintf("Port %v is not a whole number between 1 and 65535", port)},
+		[]string{"--port, MESHERY_MCP_PORT or transport.port is out of range or has a fractional part"},
 		[]string{"Set --port / MESHERY_MCP_PORT to a number between 1 and 65535"})
 }
 
