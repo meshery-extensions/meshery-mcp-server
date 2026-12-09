@@ -133,6 +133,8 @@ func TestLoad_Transport(t *testing.T) {
 			want: TransportConfig{Mode: TransportHTTP, Host: defaultTransportHost, Port: 8080, AccessKey: key}},
 		{name: "fractional YAML port", fileYAML: "transport:\n  mode: http\n  port: 8080.5\n", envKey: key,
 			wantErr: "Invalid port"},
+		{name: "fractional YAML port ignored in stdio", fileYAML: "transport:\n  mode: stdio\n  port: 8080.5\n",
+			want: TransportConfig{Mode: TransportStdio, Host: defaultTransportHost, Port: 8080}},
 		{name: "flags beat env", envMode: "stdio", envPort: "9000", envKey: key,
 			flags: Flags{Transport: str("http"), Port: num(8181)},
 			want:  TransportConfig{Mode: TransportHTTP, Host: defaultTransportHost, Port: 8181, AccessKey: key}},

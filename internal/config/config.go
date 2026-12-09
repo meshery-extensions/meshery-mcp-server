@@ -201,9 +201,13 @@ func Load(configPath string, flags Flags) (*Config, error) {
 	}
 
 	// Unmarshal decodes weakly and would truncate a file value such as 8080.5
-	// to 8080, which then passes the range check.
-	if f, ok := v.Get(keyTransportPort).(float64); ok && f != math.Trunc(f) {
-		return nil, ErrInvalidPort(f)
+	// to 8080, which then passes the range check. The port applies to the
+	// http transport only, so stdio configs are not rejected over it.
+	mode, _ := v.Get(keyTransportMode).(string)
+	if strings.EqualFold(strings.TrimSpace(mode), string(TransportHTTP)) {
+		if f, ok := v.Get(keyTransportPort).(float64); ok && f != math.Trunc(f) {
+			return nil, ErrInvalidPort(f)
+		}
 	}
 
 	var cfg Config
