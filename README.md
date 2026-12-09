@@ -192,7 +192,7 @@ Clients must send `Authorization: Bearer $MESHERY_MCP_ACCESS_KEY`. To call the t
 make docker-run
 ```
 
-This builds the image and runs it over stdio. Inside a container, `localhost` refers to the container itself, so `make docker-run` points the server at `http://host.docker.internal:9081` by default. Override it with `DOCKER_MESHERY_SERVER_URL`. `MESHERY_API_TOKEN` is forwarded from your shell.
+This builds the image and runs it over stdio. Inside a container, `localhost` refers to the container itself, so `make docker-run` points the server at `http://host.docker.internal:9081` by default. Override it with `DOCKER_MESHERY_SERVER_URL`. `MESHERY_API_TOKEN` and `MESHERY_MCP_TOOLSETS` are forwarded from your shell.
 
 ### 5. Connect an MCP client
 
