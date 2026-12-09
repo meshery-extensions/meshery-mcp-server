@@ -51,15 +51,9 @@ var listEnvironmentsTool = &mcp.Tool{
 }
 
 func (h *environmentHandler) listEnvironments(ctx context.Context, _ *mcp.CallToolRequest, in ListEnvironmentsIn) (*mcp.CallToolResult, ListEnvironmentsOut, error) {
-	page := in.Page
-	if page < 1 {
-		page = 1
-	}
-	pageSize := in.PageSize
-	if pageSize < 1 {
-		pageSize = defaultPageSize
-	} else if pageSize > maxPageSize {
-		pageSize = maxPageSize
+	page, pageSize, err := paging(in.Page, in.PageSize)
+	if err != nil {
+		return nil, ListEnvironmentsOut{}, err
 	}
 	envs, err := h.registry.ListEnvironments(ctx, in.Search, page, pageSize)
 	if err != nil {

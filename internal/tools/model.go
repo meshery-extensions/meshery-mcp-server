@@ -12,6 +12,25 @@ const (
 	maxPageSize     = 100
 )
 
+// paging applies the paging contract every list tool shares: page is 1-based
+// and 0 means the first page, page_size 0 means defaultPageSize and larger
+// values are capped at maxPageSize. Negative values are rejected.
+func paging(page, pageSize int) (int, int, error) {
+	if page < 0 {
+		return 0, 0, ErrNegativeArgument("page", page)
+	}
+	if pageSize < 0 {
+		return 0, 0, ErrNegativeArgument("page_size", pageSize)
+	}
+	if page == 0 {
+		page = 1
+	}
+	if pageSize == 0 {
+		pageSize = defaultPageSize
+	}
+	return page, min(pageSize, maxPageSize), nil
+}
+
 // ModelRegistry is what the model tools need from Meshery.
 type ModelRegistry interface {
 	// ListModels returns one page of models whose name matches search; an
@@ -63,8 +82,8 @@ var listModelsTool = &mcp.Tool{
 
 type ListModelsIn struct {
 	Search   string `json:"search,omitempty" jsonschema:"text to match against model names"`
-	Page     int    `json:"page,omitempty" jsonschema:"zero-based page index; defaults to 0"`
-	PageSize int    `json:"pageSize,omitempty" jsonschema:"results per page; defaults to 25, at most 100"`
+	Page     int    `json:"page,omitempty" jsonschema:"1-based page number (default 1)"`
+	PageSize int    `json:"page_size,omitempty" jsonschema:"Results per page, 1..100 (default 25)"`
 }
 
 type ListModelsOut struct {
@@ -72,19 +91,12 @@ type ListModelsOut struct {
 }
 
 func (h *modelHandler) listModels(ctx context.Context, _ *mcp.CallToolRequest, in ListModelsIn) (*mcp.CallToolResult, ListModelsOut, error) {
-	if in.Page < 0 {
-		return nil, ListModelsOut{}, ErrNegativeArgument("page", in.Page)
-	}
-	switch {
-	case in.PageSize < 0:
-		return nil, ListModelsOut{}, ErrNegativeArgument("pageSize", in.PageSize)
-	case in.PageSize == 0:
-		in.PageSize = defaultPageSize
-	case in.PageSize > maxPageSize:
-		in.PageSize = maxPageSize
+	page, pageSize, err := paging(in.Page, in.PageSize)
+	if err != nil {
+		return nil, ListModelsOut{}, err
 	}
 
-	models, err := h.registry.ListModels(ctx, in.Search, in.Page, in.PageSize)
+	models, err := h.registry.ListModels(ctx, in.Search, page, pageSize)
 	if err != nil {
 		return nil, ListModelsOut{}, fromRegistry(err, ErrListModels)
 	}

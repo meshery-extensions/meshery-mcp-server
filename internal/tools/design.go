@@ -52,15 +52,9 @@ var listDesignsTool = &mcp.Tool{
 }
 
 func (h *designHandler) listDesigns(ctx context.Context, _ *mcp.CallToolRequest, in ListDesignsIn) (*mcp.CallToolResult, ListDesignsOut, error) {
-	page := in.Page
-	if page < 1 {
-		page = 1
-	}
-	pageSize := in.PageSize
-	if pageSize < 1 {
-		pageSize = defaultPageSize
-	} else if pageSize > maxPageSize {
-		pageSize = maxPageSize
+	page, pageSize, err := paging(in.Page, in.PageSize)
+	if err != nil {
+		return nil, ListDesignsOut{}, err
 	}
 	designs, err := h.registry.ListDesigns(ctx, in.Search, page, pageSize)
 	if err != nil {

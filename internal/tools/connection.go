@@ -52,15 +52,9 @@ var listConnectionsTool = &mcp.Tool{
 }
 
 func (h *connectionHandler) listConnections(ctx context.Context, _ *mcp.CallToolRequest, in ListConnectionsIn) (*mcp.CallToolResult, ListConnectionsOut, error) {
-	page := in.Page
-	if page < 1 {
-		page = 1
-	}
-	pageSize := in.PageSize
-	if pageSize < 1 {
-		pageSize = defaultPageSize
-	} else if pageSize > maxPageSize {
-		pageSize = maxPageSize
+	page, pageSize, err := paging(in.Page, in.PageSize)
+	if err != nil {
+		return nil, ListConnectionsOut{}, err
 	}
 	conns, err := h.registry.ListConnections(ctx, in.Search, page, pageSize)
 	if err != nil {
