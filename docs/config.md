@@ -197,7 +197,7 @@ Docker is not supported for the HTTP transport yet: inside a container, loopback
 |---|---|
 | `make run` | Builds and runs the binary. Uses your shell's environment variables. |
 | `make run ARGS="--config config.local.yaml"` | Same, with flags passed through. |
-| `make docker-run` | Builds the image and runs it over stdio. Forwards `MESHERY_API_TOKEN` from your shell. |
+| `make docker-run` | Builds the image and runs it over stdio. Forwards `MESHERY_API_TOKEN` and `MESHERY_MCP_TOOLSETS` from your shell. |
 
 `make docker-run` sets the URL from `DOCKER_MESHERY_SERVER_URL` (default `http://host.docker.internal:9081`), not from `MESHERY_SERVER_URL`. That way a `localhost` URL exported for native runs does not leak into the container, where it would point at the container itself. To override it:
 
