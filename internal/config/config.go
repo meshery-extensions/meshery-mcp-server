@@ -250,7 +250,7 @@ func (c *Config) validate() error {
 	if u.Scheme != "http" && u.Scheme != "https" {
 		return ErrInvalidMesheryURL(fmt.Sprintf("Scheme of %v must be http or https", u.Redacted()))
 	}
-	if u.Host == "" {
+	if u.Hostname() == "" {
 		return ErrInvalidMesheryURL(fmt.Sprintf("URL %v has no host", u.Redacted()))
 	}
 
