@@ -57,7 +57,7 @@ func (h *environmentHandler) listEnvironments(ctx context.Context, _ *mcp.CallTo
 	}
 	envs, err := h.registry.ListEnvironments(ctx, in.Search, page, pageSize)
 	if err != nil {
-		return nil, ListEnvironmentsOut{}, err
+		return nil, ListEnvironmentsOut{}, fromRegistry(err, ErrListEnvironments)
 	}
 	if envs == nil {
 		envs = []EnvironmentSummary{}

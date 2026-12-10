@@ -362,6 +362,86 @@ func TestTools_RegistryErrorIsToolError(t *testing.T) {
 	}
 }
 
+// TestTools_RegistryErrorHasCode gives every tool a plain registry error and
+// checks that it comes back as a MeshKit error with the tool's own code.
+func TestTools_RegistryErrorHasCode(t *testing.T) {
+	ctx := context.Background()
+	r := &fakeRegistry{err: stderrors.New("dial tcp: connection refused")}
+	tests := map[string]struct {
+		code string
+		call func() error
+	}{
+		"search_components": {ErrSearchComponentsCode, func() error {
+			_, _, err := (&componentHandler{registry: r}).searchComponents(ctx, nil, SearchComponentsIn{Query: "q"})
+			return err
+		}},
+		"get_component": {ErrGetComponentCode, func() error {
+			_, _, err := (&componentHandler{registry: r}).getComponent(ctx, nil, GetComponentIn{ID: "c1"})
+			return err
+		}},
+		"list_models": {ErrListModelsCode, func() error {
+			_, _, err := (&modelHandler{registry: r}).listModels(ctx, nil, ListModelsIn{})
+			return err
+		}},
+		"get_model": {ErrGetModelCode, func() error {
+			_, _, err := (&modelHandler{registry: r}).getModel(ctx, nil, GetModelIn{ID: "m1"})
+			return err
+		}},
+		"list_relationships": {ErrListRelationshipsCode, func() error {
+			_, _, err := (&relationshipHandler{registry: r}).listRelationships(ctx, nil, ListRelationshipsIn{})
+			return err
+		}},
+		"list_designs": {ErrListDesignsCode, func() error {
+			_, _, err := (&designHandler{registry: r}).listDesigns(ctx, nil, ListDesignsIn{})
+			return err
+		}},
+		"list_connections": {ErrListConnectionsCode, func() error {
+			_, _, err := (&connectionHandler{registry: r}).listConnections(ctx, nil, ListConnectionsIn{})
+			return err
+		}},
+		"list_environments": {ErrListEnvironmentsCode, func() error {
+			_, _, err := (&environmentHandler{registry: r}).listEnvironments(ctx, nil, ListEnvironmentsIn{})
+			return err
+		}},
+		"get_cluster": {ErrGetClusterCode, func() error {
+			_, _, err := (&clusterHandler{registry: r}).getCluster(ctx, nil, ClusterIDIn{ID: "k1"})
+			return err
+		}},
+		"connect_cluster": {ErrConnectClusterCode, func() error {
+			_, _, err := (&clusterHandler{registry: r}).connectCluster(ctx, nil, ClusterIDIn{ID: "k1"})
+			return err
+		}},
+		"disconnect_cluster": {ErrDisconnectClusterCode, func() error {
+			_, _, err := (&clusterHandler{registry: r}).disconnectCluster(ctx, nil, ClusterIDIn{ID: "k1"})
+			return err
+		}},
+		"get_cluster_resources": {ErrGetClusterResourcesCode, func() error {
+			_, _, err := (&clusterHandler{registry: r}).getClusterResources(ctx, nil, ClusterIDIn{ID: "k1"})
+			return err
+		}},
+		"get_cluster_nodes": {ErrGetClusterNodesCode, func() error {
+			_, _, err := (&clusterHandler{registry: r}).getClusterNodes(ctx, nil, ClusterIDIn{ID: "k1"})
+			return err
+		}},
+	}
+
+	names, err := Register(newServer(), r)
+	if err != nil {
+		t.Fatalf("Register: %v", err)
+	}
+	for _, name := range names {
+		if _, ok := tests[name]; !ok {
+			t.Errorf("tool %q has no case here; add one so its registry error is checked", name)
+		}
+	}
+
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			wantError(t, tt.call(), tt.code, "connection refused")
+		})
+	}
+}
+
 func TestRegisterToolsets(t *testing.T) {
 	t.Run("empty list registers all toolsets", func(t *testing.T) {
 		all, err := Register(newServer(), &fakeRegistry{})
