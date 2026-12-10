@@ -58,7 +58,7 @@ func (h *designHandler) listDesigns(ctx context.Context, _ *mcp.CallToolRequest,
 	}
 	designs, err := h.registry.ListDesigns(ctx, in.Search, page, pageSize)
 	if err != nil {
-		return nil, ListDesignsOut{}, err
+		return nil, ListDesignsOut{}, fromRegistry(err, ErrListDesigns)
 	}
 	if designs == nil {
 		designs = []DesignSummary{}

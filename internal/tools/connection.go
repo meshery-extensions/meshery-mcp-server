@@ -58,7 +58,7 @@ func (h *connectionHandler) listConnections(ctx context.Context, _ *mcp.CallTool
 	}
 	conns, err := h.registry.ListConnections(ctx, in.Search, page, pageSize)
 	if err != nil {
-		return nil, ListConnectionsOut{}, err
+		return nil, ListConnectionsOut{}, fromRegistry(err, ErrListConnections)
 	}
 	if conns == nil {
 		conns = []ConnectionSummary{}
