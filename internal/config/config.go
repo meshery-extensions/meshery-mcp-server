@@ -217,6 +217,9 @@ func Load(configPath string, flags Flags) (*Config, error) {
 	cfg.Auth.Token = Secret(os.Getenv(envMesheryToken))
 	cfg.Transport.Mode = TransportMode(strings.ToLower(strings.TrimSpace(string(cfg.Transport.Mode))))
 	cfg.Transport.Host = strings.ToLower(strings.TrimSpace(cfg.Transport.Host))
+	if strings.HasPrefix(cfg.Transport.Host, "[") && strings.HasSuffix(cfg.Transport.Host, "]") {
+		cfg.Transport.Host = cfg.Transport.Host[1 : len(cfg.Transport.Host)-1]
+	}
 	if cfg.Transport.Mode == TransportHTTP {
 		cfg.Transport.AccessKey = Secret(os.Getenv(envAccessKey))
 	}
@@ -237,6 +240,9 @@ func Load(configPath string, flags Flags) (*Config, error) {
 func isLoopback(host string) bool {
 	if host == "localhost" {
 		return true
+	}
+	if strings.HasPrefix(host, "[") && strings.HasSuffix(host, "]") {
+		host = host[1 : len(host)-1]
 	}
 	ip := net.ParseIP(host)
 	return ip != nil && ip.IsLoopback()
