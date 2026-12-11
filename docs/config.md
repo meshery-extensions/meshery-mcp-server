@@ -11,7 +11,7 @@ meshery-mcp-server reads its configuration once, at startup. To change a setting
 | Transport | `--transport` | `MESHERY_MCP_TRANSPORT` | `transport.mode` | `stdio` | `stdio`, `http` (case-insensitive) |
 | HTTP host | `--host` | `MESHERY_MCP_HOST` | `transport.host` | `127.0.0.1` | A loopback address: `127.0.0.1`, `::1`, `localhost` |
 | HTTP port | `--port` | `MESHERY_MCP_PORT` | `transport.port` | `8080` | `1`–`65535` |
-| HTTP access key | | `MESHERY_MCP_ACCESS_KEY` | *(not allowed)* | *(none)* | At least 32 characters; required for `http` |
+| HTTP access key | | `MESHERY_MCP_ACCESS_KEY` | *(not allowed)* | *(none)* | At least 32 characters, not counting surrounding whitespace; required for `http` |
 | Log level | | `LOG_LEVEL` | `log.level` | `info` | `debug`, `info`, `warn`, `error` (case-insensitive) |
 | Log format | | `LOG_FORMAT` | `log.format` | `text` | `text`, `json` (case-insensitive) |
 | Enabled toolsets | `--toolsets` | `MESHERY_MCP_TOOLSETS` | `tools.toolsets` | *(all)* | Comma-separated (env/flag) or YAML list of: `components`, `connections`, `designs`, `environments`, `models`, `relationships`, `clusters` |
