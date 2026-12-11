@@ -180,6 +180,8 @@ Point an MCP client that supports Streamable HTTP at the URL and configure it to
 Authorization: Bearer <the value of MESHERY_MCP_ACCESS_KEY>
 ```
 
+Send the key without surrounding whitespace. The server trims the environment variable, so a key read from a file works on its side, but an HTTP header cannot carry a trailing newline.
+
 The server stops cleanly on Ctrl+C or SIGTERM; a second Ctrl+C exits immediately.
 
 The HTTP transport:
