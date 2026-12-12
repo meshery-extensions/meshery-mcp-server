@@ -221,7 +221,9 @@ func Load(configPath string, flags Flags) (*Config, error) {
 	cfg.Transport.Mode = TransportMode(strings.ToLower(strings.TrimSpace(string(cfg.Transport.Mode))))
 	cfg.Transport.Host = strings.ToLower(strings.TrimSpace(cfg.Transport.Host))
 	if cfg.Transport.Mode == TransportHTTP {
-		cfg.Transport.AccessKey = Secret(os.Getenv(envAccessKey))
+		// Trimmed: a key from a file or secret often ends in a newline,
+		// which no Authorization header can carry.
+		cfg.Transport.AccessKey = Secret(strings.TrimSpace(os.Getenv(envAccessKey)))
 	}
 	cfg.Log.Level = strings.ToLower(strings.TrimSpace(cfg.Log.Level))
 	cfg.Log.Format = strings.ToLower(strings.TrimSpace(cfg.Log.Format))
