@@ -200,11 +200,14 @@ func Load(configPath string, flags Flags) (*Config, error) {
 		v.Set(keyToolsToolsets, *flags.Toolsets)
 	}
 
-	// Unmarshal decodes weakly and would truncate a file value such as 8080.5
-	// to 8080, which then passes the range check. The port applies to the
-	// http transport only, so stdio configs are not rejected over it.
 	mode, _ := v.Get(keyTransportMode).(string)
-	if strings.EqualFold(strings.TrimSpace(mode), string(TransportHTTP)) {
+	switch TransportMode(strings.ToLower(strings.TrimSpace(mode))) {
+	case TransportStdio:
+		// Stdio has no listener. Keep an unused port (such as a Kubernetes
+		// service URL in MESHERY_MCP_PORT) out of the integer decode below.
+		v.Set(keyTransportPort, defaultTransportPort)
+	case TransportHTTP:
+		// Weak decoding would truncate a fractional YAML port before validation.
 		if f, ok := v.Get(keyTransportPort).(float64); ok && f != math.Trunc(f) {
 			return nil, ErrInvalidPort(f)
 		}
