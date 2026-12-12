@@ -207,9 +207,15 @@ func Load(configPath string, flags Flags) (*Config, error) {
 		// service URL in MESHERY_MCP_PORT) out of the integer decode below.
 		v.Set(keyTransportPort, defaultTransportPort)
 	case TransportHTTP:
-		// Weak decoding would truncate a fractional YAML port before validation.
-		if f, ok := v.Get(keyTransportPort).(float64); ok && f != math.Trunc(f) {
-			return nil, ErrInvalidPort(f)
+		// Weak decoding would convert boolean ports to integers and truncate
+		// fractional YAML ports before validation.
+		switch port := v.Get(keyTransportPort).(type) {
+		case bool:
+			return nil, ErrInvalidPort(port)
+		case float64:
+			if port != math.Trunc(port) {
+				return nil, ErrInvalidPort(port)
+			}
 		}
 	}
 

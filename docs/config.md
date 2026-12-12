@@ -250,7 +250,7 @@ Configuration problems and HTTP listen failures stop the server at startup; a sl
 | `meshery-mcp-server-1014` | Token is not allowed in the config file | The config file sets `meshery.token` or `auth.token` | Remove it and set `MESHERY_API_TOKEN` instead |
 | `meshery-mcp-server-1015` | Invalid transport | The transport is not `stdio` or `http` (for example the deprecated `sse`) | Use `stdio` or `http` |
 | `meshery-mcp-server-1016` | HTTP transport must listen on a loopback address | `--host` / `MESHERY_MCP_HOST` is not `127.0.0.1`, `::1` or `localhost` | Use a loopback address; remote access is not supported yet |
-| `meshery-mcp-server-1017` | Invalid port | `--port` / `MESHERY_MCP_PORT` is outside 1–65535 | Use a port between 1 and 65535 |
+| `meshery-mcp-server-1017` | Invalid port | With the `http` transport, `--port` / `MESHERY_MCP_PORT` / `transport.port` is outside 1–65535, has a fractional part, or is a boolean | Use a port between 1 and 65535 |
 | `meshery-mcp-server-1018` | HTTP access key is required | The transport is `http` and `MESHERY_MCP_ACCESS_KEY` is unset or shorter than 32 characters | Set it, for example to the output of `openssl rand -hex 32` |
 | `meshery-mcp-server-1019` | Access key is not allowed in the config file | The config file sets `transport.access_key` | Remove it and set `MESHERY_MCP_ACCESS_KEY` instead |
 | `meshery-mcp-server-1020` | Unable to listen for HTTP connections | The port is in use or the address is unavailable | Pick a free port or stop the process using it |
