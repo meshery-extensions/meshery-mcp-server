@@ -206,8 +206,8 @@ func TestCapabilities_OnlyTools(t *testing.T) {
 				t.Fatal(err)
 			}
 			keys := slices.Sorted(maps.Keys(got))
-			if !slices.Equal(keys, []string{"tools"}) {
-				t.Errorf("capabilities = %s, want only tools", b)
+			if !slices.Equal(keys, []string{"resources", "tools"}) {
+				t.Errorf("capabilities = %s, want resources and tools", b)
 			}
 		})
 	}
