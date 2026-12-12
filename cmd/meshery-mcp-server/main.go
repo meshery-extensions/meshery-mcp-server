@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"net"
@@ -42,19 +43,22 @@ func main() {
 	}
 }
 
-// run returns the logger to report its error with: the boot logger if the
-// config could not be loaded, the configured logger otherwise.
-func run(boot logger.Handler) (logger.Handler, error) {
-	configPath := flag.String("config", "", "path to a YAML config file (optional)")
-	transport := flag.String("transport", "", "stdio or http (default stdio; env MESHERY_MCP_TRANSPORT)")
-	host := flag.String("host", "", "http only: loopback address to listen on (default 127.0.0.1; env MESHERY_MCP_HOST)")
-	port := flag.Int("port", 0, "http only: port to listen on (default 8080; env MESHERY_MCP_PORT)")
-	toolsets := flag.String("toolsets", "", "comma-separated toolsets to enable (default all; env MESHERY_MCP_TOOLSETS)")
-	flag.Parse()
+func parseFlags(fs *flag.FlagSet, args []string) (string, config.Flags, error) {
+	configPath := fs.String("config", "", "path to a YAML config file (optional)")
+	transport := fs.String("transport", "", "stdio or http (default stdio; env MESHERY_MCP_TRANSPORT)")
+	host := fs.String("host", "", "http only: loopback address to listen on (default 127.0.0.1; env MESHERY_MCP_HOST)")
+	port := fs.Int("port", 0, "http only: port to listen on (default 8080; env MESHERY_MCP_PORT)")
+	toolsets := fs.String("toolsets", "", "comma-separated toolsets to enable (default all; env MESHERY_MCP_TOOLSETS)")
+	if err := fs.Parse(args); err != nil {
+		return "", config.Flags{}, err
+	}
+	if fs.NArg() > 0 {
+		return "", config.Flags{}, errors.New("unexpected positional argument: use --config <path> to load a configuration file")
+	}
 
 	// Only flags given on the command line override the environment and file.
 	var flags config.Flags
-	flag.Visit(func(f *flag.Flag) {
+	fs.Visit(func(f *flag.Flag) {
 		switch f.Name {
 		case "transport":
 			flags.Transport = transport
@@ -67,7 +71,17 @@ func run(boot logger.Handler) (logger.Handler, error) {
 		}
 	})
 
-	cfg, err := config.Load(*configPath, flags)
+	return *configPath, flags, nil
+}
+
+// run returns the logger to report its error with: the boot logger if the
+// config could not be loaded, the configured logger otherwise.
+func run(boot logger.Handler) (logger.Handler, error) {
+	configPath, flags, err := parseFlags(flag.CommandLine, os.Args[1:])
+	if err != nil {
+		return boot, err
+	}
+	cfg, err := config.Load(configPath, flags)
 	if err != nil {
 		return boot, err
 	}
