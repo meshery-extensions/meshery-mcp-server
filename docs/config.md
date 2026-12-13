@@ -7,7 +7,7 @@ meshery-mcp-server reads its configuration once, at startup. To change a setting
 | Setting | Flag | Environment variable | Config file key | Default | Accepted values |
 |---|---|---|---|---|---|
 | Meshery server URL | | `MESHERY_SERVER_URL` | `meshery.url` | `http://localhost:9081` | An `http://` or `https://` URL with a host |
-| Meshery provider token | | `MESHERY_API_TOKEN` | *(not allowed)* | *(none)* | Any string |
+| Meshery provider token | | `MESHERY_API_TOKEN` | *(not allowed)* | *(none)* | Any string (surrounding whitespace is trimmed; whitespace-only counts as unset) |
 | Transport | `--transport` | `MESHERY_MCP_TRANSPORT` | `transport.mode` | `stdio` | `stdio`, `http` (case-insensitive) |
 | HTTP host | `--host` | `MESHERY_MCP_HOST` | `transport.host` | `127.0.0.1` | A loopback address: `127.0.0.1`, `::1`, `localhost` |
 | HTTP port | `--port` | `MESHERY_MCP_PORT` | `transport.port` | `8080` | `1`–`65535` |
