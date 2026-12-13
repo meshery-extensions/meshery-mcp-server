@@ -27,6 +27,10 @@ func (f *fakeRegistry) ListDesigns(_ context.Context, _ string, _, _ int) ([]too
 	return nil, nil
 }
 
+func (f *fakeRegistry) ListPerformanceProfiles(_ context.Context, _ string, _, _ int) ([]tools.PerformanceProfileSummary, error) {
+	return nil, nil
+}
+
 var _ tools.ClusterRegistry = (*fakeRegistry)(nil)
 
 func (f *fakeRegistry) ListConnections(_ context.Context, _ string, _, _ int) ([]tools.ConnectionSummary, error) {
@@ -172,7 +176,7 @@ func TestNewServer_LogsCapabilities(t *testing.T) {
 		if err := json.Unmarshal([]byte(line), &entry); err != nil || entry.Msg != "registered capabilities" {
 			continue
 		}
-		want := []string{"search_components", "get_component", "list_connections", "list_designs", "list_environments", "list_models", "get_model", "list_relationships", "get_cluster", "connect_cluster", "disconnect_cluster", "get_cluster_resources", "get_cluster_nodes"}
+		want := []string{"search_components", "get_component", "list_connections", "list_designs", "list_environments", "list_models", "get_model", "list_performance_profiles", "list_relationships", "get_cluster", "connect_cluster", "disconnect_cluster", "get_cluster_resources", "get_cluster_nodes"}
 		if !slices.Equal(entry.Tools, want) {
 			t.Errorf("tools = %v, want %v", entry.Tools, want)
 		}

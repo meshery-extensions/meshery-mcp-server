@@ -63,3 +63,8 @@ func (r *Registry) GetClusterResources(_ context.Context, _ string) ([]string, e
 func (r *Registry) GetClusterNodes(_ context.Context, _ string) ([]string, error) {
 	return nil, ErrNotImplemented("get_cluster_nodes")
 }
+
+// ListPerformanceProfiles returns Meshery performance profiles; stubbed until Meshery performance API client wiring is added.
+func (r *Registry) ListPerformanceProfiles(_ context.Context, _ string, _, _ int) ([]tools.PerformanceProfileSummary, error) {
+	return nil, ErrNotImplemented("list_performance_profiles")
+}

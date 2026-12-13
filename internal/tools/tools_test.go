@@ -104,6 +104,12 @@ func (f *fakeRegistry) ListModels(_ context.Context, _ string, page, pageSize in
 	return f.models, f.err
 }
 
+func (f *fakeRegistry) ListPerformanceProfiles(_ context.Context, search string, page, pageSize int) ([]PerformanceProfileSummary, error) {
+	f.calls++
+	f.gotQuery, f.gotPage, f.gotPageSize = search, page, pageSize
+	return nil, f.err
+}
+
 func (f *fakeRegistry) GetModel(_ context.Context, id string) (modelv1beta1.ModelDefinition, error) {
 	f.calls++
 	f.gotID = id
@@ -204,7 +210,7 @@ func TestRegister_ReturnsToolNames(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Register: %v", err)
 	}
-	want := []string{"search_components", "get_component", "list_connections", "list_designs", "list_environments", "list_models", "get_model", "list_relationships", "get_cluster", "connect_cluster", "disconnect_cluster", "get_cluster_resources", "get_cluster_nodes"}
+	want := []string{"search_components", "get_component", "list_connections", "list_designs", "list_environments", "list_models", "get_model", "list_performance_profiles", "list_relationships", "get_cluster", "connect_cluster", "disconnect_cluster", "get_cluster_resources", "get_cluster_nodes"}
 	if !slices.Equal(names, want) {
 		t.Errorf("names = %v, want %v", names, want)
 	}
@@ -212,19 +218,20 @@ func TestRegister_ReturnsToolNames(t *testing.T) {
 
 func TestTools_List(t *testing.T) {
 	wantRequired := map[string][]string{
-		"search_components":     {"query"},
-		"get_component":         {"id"},
-		"get_cluster":           {"id"},
-		"connect_cluster":       {"id"},
-		"disconnect_cluster":    {"id"},
-		"get_cluster_resources": {"id"},
-		"get_cluster_nodes":     {"id"},
-		"list_connections":      nil,
-		"list_designs":          nil,
-		"list_environments":     nil,
-		"list_models":           nil,
-		"get_model":             {"id"},
-		"list_relationships":    nil,
+		"search_components":         {"query"},
+		"get_component":             {"id"},
+		"get_cluster":               {"id"},
+		"connect_cluster":           {"id"},
+		"disconnect_cluster":        {"id"},
+		"get_cluster_resources":     {"id"},
+		"get_cluster_nodes":         {"id"},
+		"list_connections":          nil,
+		"list_designs":              nil,
+		"list_environments":         nil,
+		"list_models":               nil,
+		"get_model":                 {"id"},
+		"list_performance_profiles": nil,
+		"list_relationships":        nil,
 	}
 	var want []string
 	for name := range wantRequired {

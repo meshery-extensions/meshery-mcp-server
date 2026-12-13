@@ -26,6 +26,10 @@ func TestRegistry_NotImplemented(t *testing.T) {
 			_, err := r.ListModels(ctx, "", 0, 25)
 			return err
 		},
+		"ListPerformanceProfiles": func() error {
+			_, err := r.ListPerformanceProfiles(ctx, "", 0, 25)
+			return err
+		},
 		"GetModel": func() error {
 			_, err := r.GetModel(ctx, "m1")
 			return err
