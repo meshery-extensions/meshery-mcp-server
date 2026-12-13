@@ -91,20 +91,23 @@ func (h *componentHandler) searchComponents(ctx context.Context, _ *mcp.CallTool
 }
 
 var getComponentTool = &mcp.Tool{
-	Name:        "get_component",
-	Title:       "Get component",
-	Description: "Get a component's details, including the JSON Schema of its configuration. " + notImplementedNote,
+	Name:  "get_component",
+	Title: "Get component",
+	Description: "Get a component's details and the JSON Schema of its configuration, one level of fields at a time. " +
+		"Call it again with one of the returned morePaths as path to see the fields below. " + notImplementedNote,
 	Annotations: readOnly(),
 }
 
 type GetComponentIn struct {
-	ID string `json:"id" jsonschema:"ID of the component, from search_components"`
+	ID   string `json:"id" jsonschema:"ID of the component, from search_components"`
+	Path string `json:"path,omitempty" jsonschema:"part of the schema to return, as field names joined by dots, for example spec.template.spec.containers; lists and maps need no index or key; leave it out for the top level"`
 }
 
 type GetComponentOut struct {
 	Component   ComponentSummary `json:"component" jsonschema:"the component"`
 	Description string           `json:"description" jsonschema:"what the component is for"`
-	Schema      string           `json:"schema" jsonschema:"JSON Schema of the component's configuration"`
+	Schema      string           `json:"schema" jsonschema:"JSON Schema of the component's configuration at path, with one level of fields"`
+	MorePaths   []string         `json:"morePaths" jsonschema:"paths of the fields in schema that have more fields below them"`
 }
 
 func (h *componentHandler) getComponent(ctx context.Context, _ *mcp.CallToolRequest, in GetComponentIn) (*mcp.CallToolResult, GetComponentOut, error) {
@@ -115,9 +118,18 @@ func (h *componentHandler) getComponent(ctx context.Context, _ *mcp.CallToolRequ
 	if err != nil {
 		return nil, GetComponentOut{}, fromRegistry(err, func(err error) error { return ErrGetComponent(err, in.ID) })
 	}
+	root, err := parseSchema(c.Component.Schema)
+	if err != nil {
+		return nil, GetComponentOut{}, ErrParseComponentSchema(err, in.ID)
+	}
+	schema, morePaths, err := schemaLevel(root, in.Path)
+	if err != nil {
+		return nil, GetComponentOut{}, err
+	}
 	return nil, GetComponentOut{
 		Component:   componentSummary(c),
 		Description: c.Description,
-		Schema:      c.Component.Schema,
+		Schema:      schema,
+		MorePaths:   morePaths,
 	}, nil
 }

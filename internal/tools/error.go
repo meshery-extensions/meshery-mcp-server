@@ -27,6 +27,9 @@ const (
 	ErrListConnectionsCode     = "meshery-mcp-server-1035"
 	ErrListDesignsCode         = "meshery-mcp-server-1036"
 	ErrListEnvironmentsCode    = "meshery-mcp-server-1037"
+
+	ErrParseComponentSchemaCode = "meshery-mcp-server-1038"
+	ErrSchemaPathNotFoundCode   = "meshery-mcp-server-1039"
 )
 
 // fromRegistry returns a registry error to the AI. A MeshKit error already
@@ -93,6 +96,34 @@ func ErrGetComponent(err error, id string) error {
 		[]string{fmt.Sprintf("Getting component %q failed: %v", id, err)},
 		[]string{"The component does not exist, or the Meshery server returned an error or could not be reached"},
 		[]string{"Check the component ID with search_components, and that the Meshery server is reachable"})
+}
+
+// ErrParseComponentSchema is returned when a component's schema is not valid JSON.
+func ErrParseComponentSchema(err error, id string) error {
+	return errors.New(ErrParseComponentSchemaCode, errors.Alert,
+		[]string{"Unable to read the component's schema"},
+		[]string{fmt.Sprintf("Reading the JSON Schema of component %q failed: %v", id, err)},
+		[]string{"The component definition in the Meshery registry has a schema that is not valid JSON"},
+		[]string{"Use another version of the component, or fix its definition and register it again"})
+}
+
+// ErrSchemaPathNotFound is returned to the AI when field, the last part of the
+// path it asked for, does not exist under parent. available lists the fields
+// that do.
+func ErrSchemaPathNotFound(field, parent string, available []string) error {
+	place := "at the top level"
+	if parent != "" {
+		place = fmt.Sprintf("under %q", parent)
+	}
+	hint := "It has no fields"
+	if len(available) > 0 {
+		hint = "Available fields: " + strings.Join(available, ", ")
+	}
+	return errors.New(ErrSchemaPathNotFoundCode, errors.Alert,
+		[]string{"Schema path not found"},
+		[]string{fmt.Sprintf("%q was not found %s. %s", field, place, hint)},
+		[]string{"The path is misspelled, or the component does not have that field"},
+		[]string{"Call the tool again with the full path from the top level, or without a path to start from the top"})
 }
 
 // ErrListModels is returned when the registry fails to list models.
