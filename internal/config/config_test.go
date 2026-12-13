@@ -69,7 +69,7 @@ func TestLoad(t *testing.T) {
 		// Token
 		{name: "token from the environment", envToken: "env-token",
 			wantURL: defaultMesheryURL, wantToken: "env-token", wantLevel: LogLevelInfo},
-		{name: "token whitespace is trimmed", envToken: " env-token\r\n",
+		{name: "token whitespace is trimmed", envToken: " env-token\r\n", //nolint:gosec // G101: test fixture, not a credential
 			wantURL: defaultMesheryURL, wantToken: "env-token", wantLevel: LogLevelInfo},
 		{name: "whitespace-only token counts as unset", envToken: "   \n\t ",
 			wantURL: defaultMesheryURL, wantToken: "", wantLevel: LogLevelInfo},
