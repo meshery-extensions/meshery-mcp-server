@@ -223,7 +223,10 @@ func Load(configPath string, flags Flags) (*Config, error) {
 	if err := v.Unmarshal(&cfg); err != nil {
 		return nil, ErrDecodeConfig(err)
 	}
-	cfg.Auth.Token = Secret(os.Getenv(envMesheryToken))
+	// Trimmed: a token from a file or secret often ends in a newline,
+	// which HTTP headers and cookies cannot send cleanly, and whitespace-only
+	// values count as unset.
+	cfg.Auth.Token = Secret(strings.TrimSpace(os.Getenv(envMesheryToken)))
 	cfg.Transport.Mode = TransportMode(strings.ToLower(strings.TrimSpace(string(cfg.Transport.Mode))))
 	cfg.Transport.Host = strings.ToLower(strings.TrimSpace(cfg.Transport.Host))
 	if cfg.Transport.Mode == TransportHTTP {

@@ -69,6 +69,10 @@ func TestLoad(t *testing.T) {
 		// Token
 		{name: "token from the environment", envToken: "env-token",
 			wantURL: defaultMesheryURL, wantToken: "env-token", wantLevel: LogLevelInfo},
+		{name: "token whitespace is trimmed", envToken: " env-token\r\n", //nolint:gosec // G101: test fixture, not a credential
+			wantURL: defaultMesheryURL, wantToken: "env-token", wantLevel: LogLevelInfo},
+		{name: "whitespace-only token counts as unset", envToken: "   \n\t ",
+			wantURL: defaultMesheryURL, wantToken: "", wantLevel: LogLevelInfo},
 		{name: "token under meshery in file", fileYAML: "meshery:\n  token: file-token\n",
 			wantErr: "Token is not allowed in the config file"},
 		{name: "token under auth in file", fileYAML: "auth:\n  token: file-token\n",
