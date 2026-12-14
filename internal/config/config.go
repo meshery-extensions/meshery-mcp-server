@@ -6,11 +6,13 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"net"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/viper"
@@ -207,9 +209,15 @@ func Load(configPath string, flags Flags) (*Config, error) {
 		// service URL in MESHERY_MCP_PORT) out of the integer decode below.
 		v.Set(keyTransportPort, defaultTransportPort)
 	case TransportHTTP:
-		// Weak decoding would convert boolean ports to integers and truncate
-		// fractional YAML ports before validation.
+		// Handle these values before Viper's weak integer conversion.
 		switch port := v.Get(keyTransportPort).(type) {
+		case string:
+			// Viper would interpret a leading zero as octal.
+			n, err := strconv.Atoi(port)
+			if err != nil {
+				return nil, ErrDecodeConfig(errors.New("transport.port must be a decimal integer"))
+			}
+			v.Set(keyTransportPort, n)
 		case bool:
 			return nil, ErrInvalidPort(port)
 		case float64:
