@@ -27,18 +27,19 @@ type fakeRegistry struct {
 	relationships []relationshipv1alpha3.RelationshipDefinition
 	err           error
 
-	calls       int
-	gotPage     int
-	gotPageSize int
-	gotQuery    string
-	gotKind     string
-	gotModel    string
-	gotID       string
+	calls        int
+	gotPage      int
+	gotPageSize  int
+	gotQuery     string
+	gotKind      string
+	gotModel     string
+	gotID        string
+	gotRelFilter RelationshipFilter
 }
 
-func (f *fakeRegistry) SearchComponents(_ context.Context, query, kind, model string) ([]componentv1beta3.ComponentDefinition, error) {
+func (f *fakeRegistry) SearchComponents(_ context.Context, query, kind, model string, page, pageSize int) ([]componentv1beta3.ComponentDefinition, error) {
 	f.calls++
-	f.gotQuery, f.gotKind, f.gotModel = query, kind, model
+	f.gotQuery, f.gotKind, f.gotModel, f.gotPage, f.gotPageSize = query, kind, model, page, pageSize
 	return f.components, f.err
 }
 
@@ -110,9 +111,9 @@ func (f *fakeRegistry) GetModel(_ context.Context, id string) (modelv1beta1.Mode
 	return f.model, f.err
 }
 
-func (f *fakeRegistry) ListRelationships(_ context.Context, model string) ([]relationshipv1alpha3.RelationshipDefinition, error) {
+func (f *fakeRegistry) ListRelationships(_ context.Context, filter RelationshipFilter, page, pageSize int) ([]relationshipv1alpha3.RelationshipDefinition, error) {
 	f.calls++
-	f.gotModel = model
+	f.gotRelFilter, f.gotPage, f.gotPageSize = filter, page, pageSize
 	return f.relationships, f.err
 }
 
@@ -212,7 +213,7 @@ func TestRegister_ReturnsToolNames(t *testing.T) {
 
 func TestTools_List(t *testing.T) {
 	wantRequired := map[string][]string{
-		"search_components":     {"query"},
+		"search_components":     nil,
 		"get_component":         {"id"},
 		"get_cluster":           {"id"},
 		"connect_cluster":       {"id"},

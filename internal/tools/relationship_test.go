@@ -7,6 +7,7 @@ import (
 
 	relationshipv1alpha3 "github.com/meshery/schemas/models/v1alpha3/relationship"
 	modelv1beta1 "github.com/meshery/schemas/models/v1beta1/model"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func TestRelationshipSummary(t *testing.T) {
@@ -55,16 +56,63 @@ func TestListRelationships(t *testing.T) {
 		}
 	})
 
-	t.Run("passes the model filter through", func(t *testing.T) {
+	t.Run("passes filters and paging through", func(t *testing.T) {
 		fake := &fakeRegistry{}
 		h := &relationshipHandler{registry: fake}
 
-		in := ListRelationshipsIn{Model: "kubernetes"}
+		in := ListRelationshipsIn{
+			Model:    "kubernetes",
+			Kind:     "hierarchical",
+			Type:     "parent",
+			SubType:  "inventory",
+			Page:     2,
+			PageSize: 10,
+		}
 		if _, _, err := h.listRelationships(context.Background(), nil, in); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if fake.gotModel != in.Model {
-			t.Errorf("registry got model %q, want %q", fake.gotModel, in.Model)
+		wantFilter := RelationshipFilter{
+			Model:   "kubernetes",
+			Kind:    "hierarchical",
+			Type:    "parent",
+			SubType: "inventory",
+		}
+		if fake.gotRelFilter != wantFilter || fake.gotPage != 2 || fake.gotPageSize != 10 {
+			t.Errorf("registry got filter=%+v page=%d pageSize=%d, want %+v page=2 pageSize=10",
+				fake.gotRelFilter, fake.gotPage, fake.gotPageSize, wantFilter)
+		}
+	})
+
+	t.Run("accepts filters and paging via MCP CallTool", func(t *testing.T) {
+		fake := &fakeRegistry{}
+		cs := connect(t, fake, protocolVersions[0])
+
+		res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{
+			Name: "list_relationships",
+			Arguments: map[string]any{
+				"model":     "kubernetes",
+				"kind":      "edge",
+				"type":      "non-binding",
+				"sub_type":  "network",
+				"page":      3,
+				"page_size": 50,
+			},
+		})
+		if err != nil {
+			t.Fatalf("CallTool returned a protocol error: %v", err)
+		}
+		if res.IsError {
+			t.Fatalf("CallTool returned tool error: %+v", res.Content)
+		}
+		wantFilter := RelationshipFilter{
+			Model:   "kubernetes",
+			Kind:    "edge",
+			Type:    "non-binding",
+			SubType: "network",
+		}
+		if fake.gotRelFilter != wantFilter || fake.gotPage != 3 || fake.gotPageSize != 50 {
+			t.Errorf("registry got filter=%+v page=%d pageSize=%d, want %+v page=3 pageSize=50",
+				fake.gotRelFilter, fake.gotPage, fake.gotPageSize, wantFilter)
 		}
 	})
 

@@ -62,6 +62,14 @@ func TestListTools_Paging(t *testing.T) {
 			_, _, err := (&environmentHandler{registry: r}).listEnvironments(ctx, nil, ListEnvironmentsIn{Page: page, PageSize: pageSize})
 			return err
 		},
+		"list_relationships": func(r *fakeRegistry, page, pageSize int) error {
+			_, _, err := (&relationshipHandler{registry: r}).listRelationships(ctx, nil, ListRelationshipsIn{Page: page, PageSize: pageSize})
+			return err
+		},
+		"search_components": func(r *fakeRegistry, page, pageSize int) error {
+			_, _, err := (&componentHandler{registry: r}).searchComponents(ctx, nil, SearchComponentsIn{Model: "kubernetes", Page: page, PageSize: pageSize})
+			return err
+		},
 	}
 	tests := []struct {
 		name               string
@@ -102,10 +110,12 @@ func TestListTools_Paging(t *testing.T) {
 
 func TestListTools_PageSizeArgumentName(t *testing.T) {
 	for name, in := range map[string]any{
-		"list_models":       ListModelsIn{PageSize: 5},
-		"list_designs":      ListDesignsIn{PageSize: 5},
-		"list_connections":  ListConnectionsIn{PageSize: 5},
-		"list_environments": ListEnvironmentsIn{PageSize: 5},
+		"list_models":        ListModelsIn{PageSize: 5},
+		"list_designs":       ListDesignsIn{PageSize: 5},
+		"list_connections":   ListConnectionsIn{PageSize: 5},
+		"list_environments":  ListEnvironmentsIn{PageSize: 5},
+		"list_relationships": ListRelationshipsIn{PageSize: 5},
+		"search_components":  SearchComponentsIn{PageSize: 5},
 	} {
 		b, err := json.Marshal(in)
 		if err != nil {

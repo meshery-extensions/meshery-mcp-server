@@ -78,7 +78,7 @@ func (f *fakeRegistry) record(ctx context.Context) {
 	f.gotToken, f.gotOK = meshery.TokenFromContext(ctx)
 }
 
-func (f *fakeRegistry) SearchComponents(ctx context.Context, _, _, _ string) ([]componentv1beta3.ComponentDefinition, error) {
+func (f *fakeRegistry) SearchComponents(ctx context.Context, _, _, _ string, _, _ int) ([]componentv1beta3.ComponentDefinition, error) {
 	f.record(ctx)
 	return nil, nil
 }
@@ -98,7 +98,7 @@ func (f *fakeRegistry) GetModel(ctx context.Context, _ string) (modelv1beta1.Mod
 	return modelv1beta1.ModelDefinition{}, nil
 }
 
-func (f *fakeRegistry) ListRelationships(ctx context.Context, _ string) ([]relationshipv1alpha3.RelationshipDefinition, error) {
+func (f *fakeRegistry) ListRelationships(ctx context.Context, _ tools.RelationshipFilter, _, _ int) ([]relationshipv1alpha3.RelationshipDefinition, error) {
 	f.record(ctx)
 	return nil, nil
 }
