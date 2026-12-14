@@ -76,13 +76,10 @@ func (h *componentHandler) searchComponents(ctx context.Context, _ *mcp.CallTool
 	if err != nil {
 		return nil, SearchComponentsOut{}, err
 	}
-	query := strings.TrimSpace(in.Query)
-	kind := strings.TrimSpace(in.Kind)
-	model := strings.TrimSpace(in.Model)
-	if query == "" && kind == "" && model == "" {
+	if strings.TrimSpace(in.Query+in.Kind+in.Model) == "" {
 		return nil, SearchComponentsOut{}, ErrRequiredArgument("query, kind, or model")
 	}
-	components, err := h.registry.SearchComponents(ctx, query, kind, model, page, pageSize)
+	components, err := h.registry.SearchComponents(ctx, in.Query, in.Kind, in.Model, page, pageSize)
 	if err != nil {
 		return nil, SearchComponentsOut{}, fromRegistry(err, ErrSearchComponents)
 	}

@@ -2,7 +2,6 @@ package tools
 
 import (
 	"context"
-	"strings"
 
 	relationshipv1alpha3 "github.com/meshery/schemas/models/v1alpha3/relationship"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -87,10 +86,10 @@ func (h *relationshipHandler) listRelationships(ctx context.Context, _ *mcp.Call
 		return nil, ListRelationshipsOut{}, err
 	}
 	filter := RelationshipFilter{
-		Model:   strings.TrimSpace(in.Model),
-		Kind:    strings.TrimSpace(in.Kind),
-		Type:    strings.TrimSpace(in.Type),
-		SubType: strings.TrimSpace(in.SubType),
+		Model:   in.Model,
+		Kind:    in.Kind,
+		Type:    in.Type,
+		SubType: in.SubType,
 	}
 	relationships, err := h.registry.ListRelationships(ctx, filter, page, pageSize)
 	if err != nil {
