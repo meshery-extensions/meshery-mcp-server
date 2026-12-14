@@ -32,3 +32,29 @@ func TestConfigPathWithToolsets(t *testing.T) {
 		t.Fatalf("expected the config path and components toolset, got path %q, flags %+v", path, flags)
 	}
 }
+
+func TestParseDecimalPort(t *testing.T) {
+	for _, tt := range []struct {
+		input string
+		want  int
+	}{
+		{"5000", 5000},
+		{"05000", 5000},
+		{"08080", 8080},
+		{"065536", 65536}, // Config validation rejects this after parsing.
+	} {
+		t.Run(tt.input, func(t *testing.T) {
+			fs := flag.NewFlagSet(appName, flag.ContinueOnError)
+			_, flags, err := parseFlags(fs, []string{"--port", tt.input})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if flags.Port == nil {
+				t.Fatal("missing port override")
+			}
+			if *flags.Port != tt.want {
+				t.Fatalf("port = %d, want %d", *flags.Port, tt.want)
+			}
+		})
+	}
+}

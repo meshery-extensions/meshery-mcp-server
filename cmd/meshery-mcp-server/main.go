@@ -47,7 +47,16 @@ func parseFlags(fs *flag.FlagSet, args []string) (string, config.Flags, error) {
 	configPath := fs.String("config", "", "path to a YAML config file (optional)")
 	transport := fs.String("transport", "", "stdio or http (default stdio; env MESHERY_MCP_TRANSPORT)")
 	host := fs.String("host", "", "http only: loopback address to listen on (default 127.0.0.1; env MESHERY_MCP_HOST)")
-	port := fs.Int("port", 0, "http only: port to listen on (default 8080; env MESHERY_MCP_PORT)")
+	// flag.Int interprets a leading zero as octal.
+	var flags config.Flags
+	fs.Func("port", "http only: decimal `port` to listen on (default 8080; env MESHERY_MCP_PORT)", func(value string) error {
+		port, err := strconv.Atoi(value)
+		if err != nil {
+			return err
+		}
+		flags.Port = &port
+		return nil
+	})
 	toolsets := fs.String("toolsets", "", "comma-separated toolsets to enable (default all; env MESHERY_MCP_TOOLSETS)")
 	if err := fs.Parse(args); err != nil {
 		return "", config.Flags{}, err
@@ -57,15 +66,12 @@ func parseFlags(fs *flag.FlagSet, args []string) (string, config.Flags, error) {
 	}
 
 	// Only flags given on the command line override the environment and file.
-	var flags config.Flags
 	fs.Visit(func(f *flag.Flag) {
 		switch f.Name {
 		case "transport":
 			flags.Transport = transport
 		case "host":
 			flags.Host = host
-		case "port":
-			flags.Port = port
 		case "toolsets":
 			flags.Toolsets = toolsets
 		}
