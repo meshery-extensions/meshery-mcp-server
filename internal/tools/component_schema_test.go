@@ -103,10 +103,16 @@ func TestGetComponent_SchemaPath(t *testing.T) {
 				"labels":{"type":"object","additionalProperties":{"type":"string"}},
 				"volumes":{"type":"object","additionalProperties":{"type":"object"}},
 				"maxSurge":{"oneOf":[{"type":"string"},{"type":"integer"}]},
-				"source":{"oneOf":[{"type":"object"},{"type":"object"}]},
+				"source":{"anyOf":[{"type":"object"},{"type":"object"}]},
 				"example.com/zone":{"type":"object"},
 				"note":"textarea"}}]}`,
 			wantMore: []string{`spec.example\.com/zone`, "spec.source", "spec.template", "spec.volumes"},
+		},
+		{
+			name:       "the path of a field with alternatives keeps oneOf",
+			path:       "spec.source",
+			wantSchema: `{"oneOf":[{"type":"object","properties":{"git":{"type":"string"}}},{"type":"object","properties":{"oci":{"type":"string"}}}]}`,
+			wantMore:   []string{},
 		},
 		{
 			name: "a list is stepped into without an index",
@@ -283,6 +289,54 @@ func TestSchemaLevel_FieldDefinedTwice(t *testing.T) {
 			}
 			if !reflect.DeepEqual(decodeSchema(t, got), decodeSchema(t, tt.want)) {
 				t.Errorf("schema = %s, want %s", got, tt.want)
+			}
+		})
+	}
+}
+
+// Cutting can remove what told the alternatives of a oneOf apart. A value that
+// the original accepts must not then be rejected for matching more than one.
+func TestSchemaLevel_CutOneOf(t *testing.T) {
+	tests := []struct {
+		name   string
+		schema string
+		want   string
+	}{
+		{
+			name: "beside its own anyOf and allOf",
+			schema: `{"properties":{"src":{
+				"allOf":[{"minProperties":1}],
+				"anyOf":[{"maxProperties":2},{"type":"null"}],
+				"oneOf":[{"required":["a"],"properties":{"a":{}}},{"required":["b"],"properties":{"b":{}}}]}}}`,
+			want: `{"properties":{"src":{
+				"allOf":[{"minProperties":1},{"anyOf":[{},{}]}],
+				"anyOf":[{"maxProperties":2},{"type":"null"}]}}}`,
+		},
+		{
+			name:   "inside list items",
+			schema: `{"properties":{"src":{"items":{"oneOf":[{"properties":{"a":{}}},{"properties":{"b":{}}}]}}}}`,
+			want:   `{"properties":{"src":{"items":{"anyOf":[{},{}]}}}}`,
+		},
+		{
+			name: "alternatives of the returned level that differ further down",
+			schema: `{"oneOf":[
+				{"properties":{"src":{"required":["a"],"properties":{"a":{}}}}},
+				{"properties":{"src":{"required":["b"],"properties":{"b":{}}}}}]}`,
+			want: `{"anyOf":[{"properties":{"src":{}}},{"properties":{"src":{}}}]}`,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			root := decodeSchema(t, tt.schema)
+			got, _, err := schemaLevel(root, "")
+			if err != nil {
+				t.Fatalf("schemaLevel: %v", err)
+			}
+			if !reflect.DeepEqual(decodeSchema(t, got), decodeSchema(t, tt.want)) {
+				t.Errorf("schema = %s, want %s", got, tt.want)
+			}
+			if !reflect.DeepEqual(root, decodeSchema(t, tt.schema)) {
+				t.Errorf("the input schema was changed: %v", root)
 			}
 		})
 	}

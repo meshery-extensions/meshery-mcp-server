@@ -69,8 +69,8 @@ func schemaLevel(root any, path string) (level string, morePaths []string, err e
 
 // cutSchema copies node without the fields that are more than one level down,
 // and calls onCut with the name of each field that lost some. With a nil
-// onCut, node is itself one of those fields: its own fields are left out and
-// removed reports whether there were any.
+// onCut, node is itself one of those fields: its own fields are left out.
+// removed reports whether anything was left out.
 func cutSchema(node any, onCut func(field string)) (cut any, removed bool) {
 	m, ok := node.(map[string]any)
 	if !ok {
@@ -88,6 +88,7 @@ func cutSchema(node any, onCut func(field string)) (cut any, removed bool) {
 				c, hadFields := cutSchema(field, nil)
 				if hadFields {
 					onCut(name)
+					removed = true
 				}
 				level[name] = c
 			}
@@ -103,11 +104,25 @@ func cutSchema(node any, onCut func(field string)) (cut any, removed bool) {
 	for _, key := range []string{"allOf", "anyOf", "oneOf"} {
 		if children, ok := m[key].([]any); ok {
 			list := make([]any, len(children))
+			cutAny := false
 			for i, child := range children {
 				c, r := cutSchema(child, onCut)
-				list[i], removed = c, removed || r
+				list[i], cutAny = c, cutAny || r
 			}
-			out[key] = list
+			removed = removed || cutAny
+			if key != "oneOf" || !cutAny {
+				out[key] = list
+				continue
+			}
+			// What told the alternatives apart may be gone, so a value can
+			// now match more than one of them.
+			delete(out, "oneOf")
+			if _, taken := out["anyOf"]; taken {
+				all, _ := out["allOf"].([]any)
+				out["allOf"] = append(all, map[string]any{"anyOf": list})
+			} else {
+				out["anyOf"] = list
+			}
 		}
 	}
 	return out, removed
