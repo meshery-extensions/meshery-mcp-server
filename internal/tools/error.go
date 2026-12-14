@@ -19,15 +19,37 @@ const (
 	ErrListRelationshipsCode = "meshery-mcp-server-1008"
 	ErrUnknownToolsetCode    = "meshery-mcp-server-1028"
 
-	ErrGetClusterCode          = "meshery-mcp-server-1030"
-	ErrConnectClusterCode      = "meshery-mcp-server-1031"
-	ErrDisconnectClusterCode   = "meshery-mcp-server-1032"
-	ErrGetClusterResourcesCode = "meshery-mcp-server-1033"
-	ErrGetClusterNodesCode     = "meshery-mcp-server-1034"
-	ErrListConnectionsCode     = "meshery-mcp-server-1035"
-	ErrListDesignsCode         = "meshery-mcp-server-1036"
-	ErrListEnvironmentsCode    = "meshery-mcp-server-1037"
+	ErrGetClusterCode              = "meshery-mcp-server-1030"
+	ErrConnectClusterCode          = "meshery-mcp-server-1031"
+	ErrDisconnectClusterCode       = "meshery-mcp-server-1032"
+	ErrGetClusterResourcesCode     = "meshery-mcp-server-1033"
+	ErrGetClusterNodesCode         = "meshery-mcp-server-1034"
+	ErrListConnectionsCode         = "meshery-mcp-server-1035"
+	ErrListDesignsCode             = "meshery-mcp-server-1036"
+	ErrListEnvironmentsCode        = "meshery-mcp-server-1037"
+	ErrValidateComponentConfigCode = "meshery-mcp-server-1038"
+	ErrComponentSchemaCode         = "meshery-mcp-server-1039"
 )
+
+// ErrValidateComponentConfig is returned when the registry fails to get a component
+// for configuration validation.
+func ErrValidateComponentConfig(err error, id string) error {
+	return errors.New(ErrValidateComponentConfigCode, errors.Alert,
+		[]string{"Unable to retrieve component for configuration validation"},
+		[]string{fmt.Sprintf("Getting component %q failed: %v", id, err)},
+		[]string{"The component does not exist, or the Meshery server returned an error or could not be reached"},
+		[]string{"Check the component ID with search_components, and that the Meshery server is reachable"})
+}
+
+// ErrComponentSchema is returned when a component schema cannot be decoded, compiled,
+// or evaluated safely.
+func ErrComponentSchema(id string) error {
+	return errors.New(ErrComponentSchemaCode, errors.Alert,
+		[]string{"Unable to validate component configuration"},
+		[]string{fmt.Sprintf("The schema for component %q could not be compiled or evaluated", id)},
+		[]string{"The schema is missing, malformed, uses an unsupported dialect, or requires an external reference"},
+		[]string{"Provide a valid component schema with references contained in that schema"})
+}
 
 // fromRegistry returns a registry error to the AI. A MeshKit error already
 // describes the failure with its own code, cause and remedy, so it is
