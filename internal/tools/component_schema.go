@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 )
@@ -80,7 +81,8 @@ func cutSchema(node any, onCut func(field string)) (cut any, removed bool) {
 	if fields, ok := m["properties"].(map[string]any); ok && len(fields) > 0 {
 		if onCut == nil {
 			delete(out, "properties")
-			delete(out, "required") // names fields that are no longer there
+			delete(out, "required")             // names fields that are no longer there
+			delete(out, "additionalProperties") // would now cover those fields too
 			removed = true
 		} else {
 			level := make(map[string]any, len(fields))
@@ -95,7 +97,7 @@ func cutSchema(node any, onCut func(field string)) (cut any, removed bool) {
 		}
 	}
 	for _, key := range []string{"items", "additionalProperties"} {
-		if child, ok := m[key].(map[string]any); ok {
+		if child, ok := out[key].(map[string]any); ok {
 			c, r := cutSchema(child, onCut)
 			out[key], removed = c, removed || r
 		}
@@ -109,7 +111,7 @@ func cutSchema(node any, onCut func(field string)) (cut any, removed bool) {
 				list[i], cutAny = c, cutAny || r
 			}
 			removed = removed || cutAny
-			if key != "oneOf" || !cutAny {
+			if key != "oneOf" || !cutAny && !cutToSame(children, list) {
 				out[key] = list
 				continue
 			}
@@ -125,6 +127,19 @@ func cutSchema(node any, onCut func(field string)) (cut any, removed bool) {
 		}
 	}
 	return out, removed
+}
+
+// cutToSame reports whether two different alternatives became the same when
+// they were cut.
+func cutToSame(before, after []any) bool {
+	for i := range after {
+		for j := range i {
+			if reflect.DeepEqual(after[i], after[j]) && !reflect.DeepEqual(before[i], before[j]) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // fieldMaps returns every "properties" object that holds node's own fields,

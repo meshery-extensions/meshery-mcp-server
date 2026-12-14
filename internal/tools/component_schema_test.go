@@ -326,6 +326,15 @@ func TestSchemaLevel_CutOneOf(t *testing.T) {
 				{"required":["http"],"properties":{"http":{"type":"object"}}},
 				{"required":["tcp"],"properties":{"tcp":{"type":"object"}}}]}`,
 		},
+		{
+			name: "the returned level's alternatives are the same once cut",
+			schema: `{"oneOf":[
+				{"required":["a"],"properties":{"a":{"required":["x"],"properties":{"x":{}}}}},
+				{"required":["a"],"properties":{"a":{"required":["y"],"properties":{"y":{}}}}}]}`,
+			want: `{"anyOf":[
+				{"required":["a"],"properties":{"a":{}}},
+				{"required":["a"],"properties":{"a":{}}}]}`,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -339,6 +348,29 @@ func TestSchemaLevel_CutOneOf(t *testing.T) {
 			}
 			if !reflect.DeepEqual(root, decodeSchema(t, tt.schema)) {
 				t.Errorf("the input schema was changed: %v", root)
+			}
+		})
+	}
+}
+
+// additionalProperties covers the fields that properties doesn't name. Once
+// properties is cut, it must not apply to the fields that were named there.
+func TestSchemaLevel_CutAdditionalProperties(t *testing.T) {
+	for _, additional := range []string{`false`, `{"type":"integer"}`} {
+		t.Run(additional, func(t *testing.T) {
+			object := `{"type":"object","additionalProperties":` + additional + `,"properties":{"x":{"type":"string"}}}`
+			root := decodeSchema(t, `{"properties":{"a":`+object+`}}`)
+			for path, want := range map[string]string{
+				"":  `{"properties":{"a":{"type":"object"}}}`,
+				"a": object,
+			} {
+				got, _, err := schemaLevel(root, path)
+				if err != nil {
+					t.Fatalf("schemaLevel(%q): %v", path, err)
+				}
+				if !reflect.DeepEqual(decodeSchema(t, got), decodeSchema(t, want)) {
+					t.Errorf("schemaLevel(%q) = %s, want %s", path, got, want)
+				}
 			}
 		})
 	}
