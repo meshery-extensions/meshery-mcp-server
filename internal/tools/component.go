@@ -27,6 +27,7 @@ func componentToolset(r ComponentRegistry) toolset {
 		tools: []toolEntry{
 			newToolEntry(searchComponentsTool, h.searchComponents),
 			newToolEntry(getComponentTool, h.getComponent),
+			newToolEntry(validateComponentConfigTool, h.validateComponentConfig),
 		},
 	}
 }
