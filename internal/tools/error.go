@@ -109,11 +109,12 @@ func ErrParseComponentSchema(err error, id string) error {
 
 // ErrSchemaPathNotFound is returned to the AI when field, the last part of the
 // path it asked for, does not exist under parent. available lists the fields
-// that do.
+// that do. Paths are not printed with %q, which would double the backslashes
+// in them.
 func ErrSchemaPathNotFound(field, parent string, available []string) error {
 	place := "at the top level"
 	if parent != "" {
-		place = fmt.Sprintf("under %q", parent)
+		place = fmt.Sprintf(`under "%s"`, parent)
 	}
 	hint := "It has no fields"
 	if len(available) > 0 {
@@ -121,7 +122,7 @@ func ErrSchemaPathNotFound(field, parent string, available []string) error {
 	}
 	return errors.New(ErrSchemaPathNotFoundCode, errors.Alert,
 		[]string{"Schema path not found"},
-		[]string{fmt.Sprintf("%q was not found %s. %s", field, place, hint)},
+		[]string{fmt.Sprintf(`"%s" was not found %s. %s`, field, place, hint)},
 		[]string{"The path is misspelled, or the component does not have that field"},
 		[]string{"Call the tool again with the full path from the top level, or without a path to start from the top"})
 }

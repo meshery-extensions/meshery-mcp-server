@@ -100,7 +100,7 @@ var getComponentTool = &mcp.Tool{
 
 type GetComponentIn struct {
 	ID   string `json:"id" jsonschema:"ID of the component, from search_components"`
-	Path string `json:"path,omitempty" jsonschema:"part of the schema to return, as field names joined by dots, for example spec.template.spec.containers; lists and maps need no index or key; leave it out for the top level"`
+	Path string `json:"path,omitempty" jsonschema:"part of the schema to return, as field names joined by dots, for example spec.template.spec.containers; lists and maps need no index or key; a dot inside a field name is written as \\.; leave it out for the top level"`
 }
 
 type GetComponentOut struct {

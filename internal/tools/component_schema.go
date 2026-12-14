@@ -2,6 +2,8 @@ package tools
 
 import (
 	"encoding/json"
+	"errors"
+	"io"
 	"maps"
 	"slices"
 	"strings"
@@ -19,29 +21,38 @@ func parseSchema(schema string) (any, error) {
 	d := json.NewDecoder(strings.NewReader(schema))
 	d.UseNumber() // keep large limits exact
 	var root any
-	err := d.Decode(&root)
-	return root, err
+	if err := d.Decode(&root); err != nil {
+		return nil, err
+	}
+	if _, err := d.Token(); !errors.Is(err, io.EOF) {
+		return nil, errors.New("there is more text after the end of the schema")
+	}
+	return root, nil
 }
 
 // schemaLevel returns the part of root at path with one level of fields, as
 // JSON Schema, and the paths of the fields that have fields of their own.
 // Everything else in that part, such as defaults and patterns, is kept.
 //
-// path is made of field names joined by dots. Lists and maps are stepped into
-// without an index or key. An empty path means the top level.
+// path is made of field names joined by dots, with a backslash before any dot
+// or backslash inside a name. Lists and maps are stepped into without an index
+// or key. An empty path means the top level.
 func schemaLevel(root any, path string) (level string, morePaths []string, err error) {
 	node := root
-	for rest := path; rest != ""; {
-		next, after, ok := fieldAt(node, rest)
+	for rest, more := path, path != ""; more; {
+		var name, after string
+		name, after, more = cutPath(rest)
+		field, _, ok := namedField(node, name)
 		if !ok {
 			parent := strings.TrimSuffix(strings.TrimSuffix(path, rest), ".")
 			return "", nil, ErrSchemaPathNotFound(rest, parent, fieldNames(node))
 		}
-		node, rest = next, after
+		node, rest = field, after
 	}
 
 	more := map[string]bool{}
 	cut, _ := cutSchema(node, func(field string) {
+		field = escapeName.Replace(field)
 		if path != "" {
 			field = path + "." + field
 		}
@@ -125,71 +136,97 @@ func fieldMaps(node any) []map[string]any {
 	return found
 }
 
-// fieldAt returns the field of node that path starts with, and the rest of
-// path. A field name can contain dots, so the longest match wins.
-func fieldAt(node any, path string) (field any, rest string, ok bool) {
-	name := ""
-	for _, n := range fieldNames(node) {
-		startsPath := strings.HasPrefix(path, n+".") && len(path) > len(n)+1
-		if len(n) > len(name) && (path == n || startsPath) {
-			name = n
+// escapeName writes a field name the way it appears in a path.
+var escapeName = strings.NewReplacer(`\`, `\\`, `.`, `\.`)
+
+// cutPath returns the first field name in path and the path after its dot.
+// more reports whether there was a dot.
+func cutPath(path string) (name, rest string, more bool) {
+	var b strings.Builder
+	for i := 0; i < len(path); i++ {
+		if path[i] == '.' {
+			return b.String(), path[i+1:], true
 		}
+		if path[i] == '\\' && i+1 < len(path) {
+			i++
+		}
+		b.WriteByte(path[i])
 	}
-	if name == "" {
-		return nil, "", false
-	}
-	field, ok = namedField(node, name)
-	return field, strings.TrimPrefix(path[len(name):], "."), ok
+	return b.String(), "", false
 }
 
 // namedField returns node's field with that name. A schema can define a field
-// more than once; the definitions are then returned together, under the same
-// keyword that held them.
-func namedField(node any, name string) (field any, ok bool) {
+// more than once; the definitions are then returned together. sometimes
+// reports that only some of node's alternatives define the field.
+func namedField(node any, name string) (field any, sometimes, ok bool) {
 	m, isMap := node.(map[string]any)
 	if !isMap {
-		return nil, false
+		return nil, false, false
 	}
-	var found []any
+	type definition struct {
+		schema    any
+		sometimes bool
+	}
+	var found []definition
+	add := func(child any) {
+		if f, s, ok := namedField(child, name); ok {
+			found = append(found, definition{f, s})
+		}
+	}
 	if fields, ok := m["properties"].(map[string]any); ok {
 		if f, ok := fields[name]; ok {
-			found = append(found, f)
+			found = append(found, definition{schema: f})
 		}
 	}
-	for _, key := range []string{"items", "additionalProperties"} {
-		if f, ok := namedField(m[key], name); ok {
-			found = append(found, f)
-		}
+	add(m["items"])
+	add(m["additionalProperties"])
+	all, _ := m["allOf"].([]any)
+	for _, child := range all {
+		add(child)
 	}
-	for _, key := range []string{"allOf", "anyOf", "oneOf"} {
-		var inKey []any
+	for _, key := range []string{"anyOf", "oneOf"} {
 		children, _ := m[key].([]any)
+		var schemas []any
+		some := false
 		for _, child := range children {
-			if f, ok := namedField(child, name); ok {
-				inKey = append(inKey, f)
+			f, s, ok := namedField(child, name)
+			if ok {
+				schemas = append(schemas, f)
 			}
+			some = some || s || !ok
 		}
-		if len(inKey) > 1 && key != "allOf" {
-			inKey = []any{map[string]any{key: inKey}}
+		switch len(schemas) {
+		case 0:
+		case 1:
+			found = append(found, definition{schemas[0], some})
+		default:
+			// Not oneOf: the alternatives can differ in other fields only,
+			// and then a value may match more than one of these.
+			found = append(found, definition{map[string]any{"anyOf": schemas}, some})
 		}
-		found = append(found, inKey...)
 	}
 	switch len(found) {
 	case 0:
-		return nil, false
+		return nil, false, false
 	case 1:
-		return found[0], true
-	default:
-		return map[string]any{"allOf": found}, true
+		return found[0].schema, found[0].sometimes, true
 	}
+	list := make([]any, len(found))
+	for i, d := range found {
+		list[i] = d.schema
+		if d.sometimes { // must not become a rule for every value
+			list[i] = map[string]any{"anyOf": []any{d.schema, map[string]any{}}}
+		}
+	}
+	return map[string]any{"allOf": list}, false, true
 }
 
-// fieldNames returns the sorted names of node's own fields.
+// fieldNames returns the sorted names of node's own fields, as written in a path.
 func fieldNames(node any) []string {
 	names := map[string]bool{}
 	for _, fields := range fieldMaps(node) {
 		for name := range fields {
-			names[name] = true
+			names[escapeName.Replace(name)] = true
 		}
 	}
 	return slices.Sorted(maps.Keys(names))

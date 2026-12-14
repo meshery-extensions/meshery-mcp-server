@@ -106,7 +106,7 @@ func TestGetComponent_SchemaPath(t *testing.T) {
 				"source":{"oneOf":[{"type":"object"},{"type":"object"}]},
 				"example.com/zone":{"type":"object"},
 				"note":"textarea"}}]}`,
-			wantMore: []string{"spec.example.com/zone", "spec.source", "spec.template", "spec.volumes"},
+			wantMore: []string{`spec.example\.com/zone`, "spec.source", "spec.template", "spec.volumes"},
 		},
 		{
 			name: "a list is stepped into without an index",
@@ -137,7 +137,7 @@ func TestGetComponent_SchemaPath(t *testing.T) {
 		},
 		{
 			name:       "a field name with a dot in it",
-			path:       "spec.example.com/zone.id",
+			path:       `spec.example\.com/zone.id`,
 			wantSchema: `{"type":"string"}`,
 			wantMore:   []string{},
 		},
@@ -198,12 +198,20 @@ func TestGetComponent_SchemaErrors(t *testing.T) {
 		{name: "path goes past a field without fields", schema: deploymentSchema, path: "spec.replicas.min",
 			code: ErrSchemaPathNotFoundCode, want: []string{`"min" was not found under "spec.replicas"`, "has no fields"}},
 		{name: "path ends with a dot", schema: deploymentSchema, path: "spec.",
-			code: ErrSchemaPathNotFoundCode, want: []string{`"spec." was not found at the top level`}},
+			code: ErrSchemaPathNotFoundCode, want: []string{`"" was not found under "spec"`}},
 		{name: "path has an empty part", schema: deploymentSchema, path: "spec..template",
 			code: ErrSchemaPathNotFoundCode, want: []string{`".template" was not found under "spec"`}},
+		{name: "dot in a field name is not escaped", schema: deploymentSchema, path: "spec.example.com/zone",
+			code: ErrSchemaPathNotFoundCode, want: []string{`"example.com/zone" was not found under "spec"`, `example\.com/zone`}},
+		{name: "unknown field under an escaped name", schema: deploymentSchema, path: `spec.example\.com/zone.name`,
+			code: ErrSchemaPathNotFoundCode, want: []string{`"name" was not found under "spec.example\.com/zone"`, "id"}},
 		{name: "component without a schema", schema: "", path: "spec",
 			code: ErrSchemaPathNotFoundCode, want: []string{`"spec" was not found at the top level`}},
 		{name: "schema is not valid JSON", schema: `{"type":`,
+			code: ErrParseComponentSchemaCode, want: []string{componentID}},
+		{name: "text after the schema", schema: `{"type":"object"} trailing`,
+			code: ErrParseComponentSchemaCode, want: []string{componentID}},
+		{name: "a second schema after the first", schema: `{"type":"object"} {"type":"string"}`,
 			code: ErrParseComponentSchemaCode, want: []string{componentID}},
 	}
 	for _, tt := range tests {
@@ -248,7 +256,23 @@ func TestSchemaLevel_FieldDefinedTwice(t *testing.T) {
 		{
 			name:   "in two alternatives",
 			schema: `{"oneOf":[{"properties":{"a":{"properties":{"b":{"type":"string"}}}}},{"properties":{"a":{"properties":{"c":{"type":"string"}}}}}]}`,
-			want:   `{"oneOf":[{"properties":{"b":{"type":"string"}}},{"properties":{"c":{"type":"string"}}}]}`,
+			want:   `{"anyOf":[{"properties":{"b":{"type":"string"}}},{"properties":{"c":{"type":"string"}}}]}`,
+		},
+		{
+			name:   "the same way in two alternatives that differ in another field",
+			schema: `{"oneOf":[{"properties":{"kind":{"enum":["x"]},"a":{"type":"string"}}},{"properties":{"kind":{"enum":["y"]},"a":{"type":"string"}}}]}`,
+			want:   `{"anyOf":[{"type":"string"},{"type":"string"}]}`,
+		},
+		{
+			// From the Gateway API: an address is an IP only when its type says so.
+			name:   "with an extra rule in only one alternative",
+			schema: `{"properties":{"a":{"type":"string"}},"oneOf":[{"properties":{"type":{"enum":["IPAddress"]},"a":{"format":"ipv4"}}},{"properties":{"type":{"enum":["Hostname"]}}}]}`,
+			want:   `{"allOf":[{"type":"string"},{"anyOf":[{"format":"ipv4"},{}]}]}`,
+		},
+		{
+			name:   "with the extra rule further down",
+			schema: `{"allOf":[{"properties":{"a":{"type":"string"}}},{"oneOf":[{"properties":{"a":{"format":"ipv4"}}},{"properties":{"b":{}}}]}]}`,
+			want:   `{"allOf":[{"type":"string"},{"anyOf":[{"format":"ipv4"},{}]}]}`,
 		},
 	}
 	for _, tt := range tests {
@@ -259,6 +283,40 @@ func TestSchemaLevel_FieldDefinedTwice(t *testing.T) {
 			}
 			if !reflect.DeepEqual(decodeSchema(t, got), decodeSchema(t, tt.want)) {
 				t.Errorf("schema = %s, want %s", got, tt.want)
+			}
+		})
+	}
+}
+
+// A field name can contain dots and backslashes, so "a.b" can be both a field
+// and the path to b under a. Every path in morePaths must lead to its own field.
+func TestSchemaLevel_DottedNames(t *testing.T) {
+	root := decodeSchema(t, `{"properties":{
+		"a.b": {"properties":{"x":{"type":"integer"}}},
+		"a": {"properties":{"b":{"properties":{"y":{"type":"string"}}}}},
+		"a\\": {"properties":{"b":{"properties":{"z":{"type":"boolean"}}}}}}}`)
+	tests := []struct {
+		path       string
+		wantSchema string
+		wantMore   []string
+	}{
+		{path: "", wantSchema: `{"properties":{"a.b":{},"a":{},"a\\":{}}}`, wantMore: []string{`a`, `a\.b`, `a\\`}},
+		{path: "a", wantSchema: `{"properties":{"b":{}}}`, wantMore: []string{`a.b`}},
+		{path: "a.b", wantSchema: `{"properties":{"y":{"type":"string"}}}`, wantMore: []string{}},
+		{path: `a\.b`, wantSchema: `{"properties":{"x":{"type":"integer"}}}`, wantMore: []string{}},
+		{path: `a\\.b`, wantSchema: `{"properties":{"z":{"type":"boolean"}}}`, wantMore: []string{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.path, func(t *testing.T) {
+			got, more, err := schemaLevel(root, tt.path)
+			if err != nil {
+				t.Fatalf("schemaLevel: %v", err)
+			}
+			if !reflect.DeepEqual(decodeSchema(t, got), decodeSchema(t, tt.wantSchema)) {
+				t.Errorf("schema = %s, want %s", got, tt.wantSchema)
+			}
+			if !slices.Equal(more, tt.wantMore) {
+				t.Errorf("morePaths = %q, want %q", more, tt.wantMore)
 			}
 		})
 	}
@@ -278,6 +336,7 @@ func TestSchemaLevel_NothingIsLost(t *testing.T) {
 		node := decodeSchema(t, level)
 		for _, more := range morePaths {
 			name := strings.TrimPrefix(strings.TrimPrefix(more, path), ".")
+			name = strings.ReplaceAll(name, `\.`, ".")
 			full := rebuild(more)
 			for _, fields := range fieldMaps(node) {
 				if _, ok := fields[name]; ok {
