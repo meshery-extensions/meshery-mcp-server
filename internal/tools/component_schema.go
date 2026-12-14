@@ -69,8 +69,8 @@ func schemaLevel(root any, path string) (level string, morePaths []string, err e
 
 // cutSchema copies node without the fields that are more than one level down,
 // and calls onCut with the name of each field that lost some. With a nil
-// onCut, node is itself one of those fields: its own fields are left out.
-// removed reports whether anything was left out.
+// onCut, node is itself one of those fields: its own fields are left out and
+// removed reports whether there were any.
 func cutSchema(node any, onCut func(field string)) (cut any, removed bool) {
 	m, ok := node.(map[string]any)
 	if !ok {
@@ -88,7 +88,6 @@ func cutSchema(node any, onCut func(field string)) (cut any, removed bool) {
 				c, hadFields := cutSchema(field, nil)
 				if hadFields {
 					onCut(name)
-					removed = true
 				}
 				level[name] = c
 			}

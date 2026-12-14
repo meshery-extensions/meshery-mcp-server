@@ -318,11 +318,13 @@ func TestSchemaLevel_CutOneOf(t *testing.T) {
 			want:   `{"properties":{"src":{"items":{"anyOf":[{},{}]}}}}`,
 		},
 		{
-			name: "alternatives of the returned level that differ further down",
+			name: "the returned level's own alternatives keep oneOf",
 			schema: `{"oneOf":[
-				{"properties":{"src":{"required":["a"],"properties":{"a":{}}}}},
-				{"properties":{"src":{"required":["b"],"properties":{"b":{}}}}}]}`,
-			want: `{"anyOf":[{"properties":{"src":{}}},{"properties":{"src":{}}}]}`,
+				{"required":["http"],"properties":{"http":{"type":"object","properties":{"path":{"type":"string"}}}}},
+				{"required":["tcp"],"properties":{"tcp":{"type":"object","properties":{"port":{"type":"integer"}}}}}]}`,
+			want: `{"oneOf":[
+				{"required":["http"],"properties":{"http":{"type":"object"}}},
+				{"required":["tcp"],"properties":{"tcp":{"type":"object"}}}]}`,
 		},
 	}
 	for _, tt := range tests {
