@@ -161,12 +161,33 @@ func TestSearchComponents(t *testing.T) {
 func TestGetComponent(t *testing.T) {
 	errBoom := errors.New("boom")
 
-	t.Run("empty id skips the registry", func(t *testing.T) {
-		fake := &fakeRegistry{}
-		h := &componentHandler{registry: fake}
+	t.Run("empty or whitespace id skips the registry", func(t *testing.T) {
+		for _, in := range []GetComponentIn{{}, {ID: "   "}, {ID: " \t\n"}} {
+			fake := &fakeRegistry{}
+			h := &componentHandler{registry: fake}
 
-		_, _, err := h.getComponent(context.Background(), nil, GetComponentIn{})
-		wantError(t, err, ErrRequiredArgumentCode, `"id"`)
+			_, _, err := h.getComponent(context.Background(), nil, in)
+			wantError(t, err, ErrRequiredArgumentCode, `"id"`)
+			if fake.calls != 0 {
+				t.Errorf("registry calls = %d for id=%q, want 0", fake.calls, in.ID)
+			}
+		}
+	})
+
+	t.Run("rejects whitespace id via MCP CallTool", func(t *testing.T) {
+		fake := &fakeRegistry{}
+		cs := connect(t, fake, protocolVersions[0])
+
+		res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{
+			Name:      "get_component",
+			Arguments: map[string]any{"id": "   "},
+		})
+		if err != nil {
+			t.Fatalf("CallTool returned a protocol error: %v", err)
+		}
+		if !res.IsError {
+			t.Fatalf("expected tool error for whitespace id, got %+v", res.Content)
+		}
 		if fake.calls != 0 {
 			t.Errorf("registry calls = %d, want 0", fake.calls)
 		}
