@@ -84,7 +84,7 @@ func (h *componentHandler) validateComponentConfig(ctx context.Context, _ *mcp.C
 	out := ValidateComponentConfigOut{Valid: true, Errors: []ConfigurationError{}}
 	if err := schema.Validate(in.Configuration); err != nil {
 		var validationError *jsonschema.ValidationError
-		if !errors.As(err, &validationError) {
+		if !errors.As(err, &validationError) || containsRefCycle(validationError) {
 			return nil, ValidateComponentConfigOut{}, ErrComponentSchema(in.ID)
 		}
 		out.Valid = false
@@ -133,4 +133,19 @@ func appendConfigurationErrors(err *jsonschema.ValidationError, printer *message
 		return
 	}
 	*out = append(*out, ConfigurationError{path, err.ErrorKind.LocalizedString(printer)})
+}
+
+func containsRefCycle(err *jsonschema.ValidationError) bool {
+	if err == nil {
+		return false
+	}
+	if _, ok := err.ErrorKind.(*kind.RefCycle); ok {
+		return true
+	}
+	for _, cause := range err.Causes {
+		if containsRefCycle(cause) {
+			return true
+		}
+	}
+	return false
 }

@@ -47,7 +47,7 @@ func ErrComponentSchema(id string) error {
 	return errors.New(ErrComponentSchemaCode, errors.Alert,
 		[]string{"Unable to validate component configuration"},
 		[]string{fmt.Sprintf("The schema for component %q could not be compiled or evaluated", id)},
-		[]string{"The schema is missing, malformed, uses an unsupported dialect, or requires an external reference"},
+		[]string{"The schema is missing, malformed, uses an unsupported dialect, requires an external reference, or contains a cyclic reference"},
 		[]string{"Provide a valid component schema with references contained in that schema"})
 }
 
