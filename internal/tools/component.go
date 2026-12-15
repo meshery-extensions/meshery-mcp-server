@@ -108,7 +108,7 @@ type GetComponentOut struct {
 }
 
 func (h *componentHandler) getComponent(ctx context.Context, _ *mcp.CallToolRequest, in GetComponentIn) (*mcp.CallToolResult, GetComponentOut, error) {
-	if in.ID == "" {
+	if strings.TrimSpace(in.ID) == "" {
 		return nil, GetComponentOut{}, ErrRequiredArgument("id")
 	}
 	c, err := h.registry.GetComponent(ctx, in.ID)

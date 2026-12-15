@@ -142,14 +142,16 @@ func TestListModels_NilBecomesEmpty(t *testing.T) {
 func TestGetModel(t *testing.T) {
 	errBoom := errors.New("boom")
 
-	t.Run("empty id skips the registry", func(t *testing.T) {
-		fake := &fakeRegistry{}
-		h := &modelHandler{registry: fake}
+	t.Run("empty or whitespace id skips the registry", func(t *testing.T) {
+		for _, in := range []GetModelIn{{}, {ID: "   "}, {ID: " \t\n"}} {
+			fake := &fakeRegistry{}
+			h := &modelHandler{registry: fake}
 
-		_, _, err := h.getModel(context.Background(), nil, GetModelIn{})
-		wantError(t, err, ErrRequiredArgumentCode, `"id"`)
-		if fake.calls != 0 {
-			t.Errorf("registry calls = %d, want 0", fake.calls)
+			_, _, err := h.getModel(context.Background(), nil, in)
+			wantError(t, err, ErrRequiredArgumentCode, `"id"`)
+			if fake.calls != 0 {
+				t.Errorf("registry calls = %d for id=%q, want 0", fake.calls, in.ID)
+			}
 		}
 	})
 
