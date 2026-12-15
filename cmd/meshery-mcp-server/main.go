@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"os/signal"
@@ -37,13 +38,27 @@ func main() {
 		os.Exit(1)
 	}
 
-	if log, err := run(boot); err != nil {
+	if log, err := run(boot, os.Args[1:], os.Stdout); err != nil {
 		log.Error(err)
 		os.Exit(1)
 	}
 }
 
-func parseFlags(fs *flag.FlagSet, args []string) (string, config.Flags, error) {
+// cliArgs is what parseFlags reads from the command line.
+type cliArgs struct {
+	configPath string
+	flags      config.Flags
+	// showVersion means print the version and exit without loading the config.
+	showVersion bool
+}
+
+// versionString is what --version prints.
+func versionString() string {
+	return fmt.Sprintf("%s %s (commit %s)", appName, version, commitsha)
+}
+
+func parseFlags(fs *flag.FlagSet, args []string) (cliArgs, error) {
+	showVersion := fs.Bool("version", false, "print the version and exit")
 	configPath := fs.String("config", "", "path to a YAML config file (optional)")
 	transport := fs.String("transport", "", "stdio or http (default stdio; env MESHERY_MCP_TRANSPORT)")
 	host := fs.String("host", "", "http only: loopback address to listen on (default 127.0.0.1; env MESHERY_MCP_HOST)")
@@ -59,10 +74,10 @@ func parseFlags(fs *flag.FlagSet, args []string) (string, config.Flags, error) {
 	})
 	toolsets := fs.String("toolsets", "", "comma-separated toolsets to enable (default all; env MESHERY_MCP_TOOLSETS)")
 	if err := fs.Parse(args); err != nil {
-		return "", config.Flags{}, err
+		return cliArgs{}, err
 	}
 	if fs.NArg() > 0 {
-		return "", config.Flags{}, errors.New("unexpected positional argument: use --config <path> to load a configuration file")
+		return cliArgs{}, errors.New("unexpected positional argument: use --config <path> to load a configuration file")
 	}
 
 	// Only flags given on the command line override the environment and file.
@@ -77,17 +92,25 @@ func parseFlags(fs *flag.FlagSet, args []string) (string, config.Flags, error) {
 		}
 	})
 
-	return *configPath, flags, nil
+	return cliArgs{configPath: *configPath, flags: flags, showVersion: *showVersion}, nil
 }
 
 // run returns the logger to report its error with: the boot logger if the
-// config could not be loaded, the configured logger otherwise.
-func run(boot logger.Handler) (logger.Handler, error) {
-	configPath, flags, err := parseFlags(flag.CommandLine, os.Args[1:])
+// config could not be loaded, the configured logger otherwise. args are the
+// command-line arguments without the program name; --version is printed to
+// stdout.
+func run(boot logger.Handler, args []string, stdout io.Writer) (logger.Handler, error) {
+	cli, err := parseFlags(flag.NewFlagSet(appName, flag.ExitOnError), args)
 	if err != nil {
 		return boot, err
 	}
-	cfg, err := config.Load(configPath, flags)
+	if cli.showVersion {
+		// Before config.Load, so the version prints even when the
+		// configuration is invalid.
+		_, err := fmt.Fprintln(stdout, versionString())
+		return boot, err
+	}
+	cfg, err := config.Load(cli.configPath, cli.flags)
 	if err != nil {
 		return boot, err
 	}
