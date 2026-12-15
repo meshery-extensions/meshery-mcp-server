@@ -177,6 +177,12 @@ This prints a startup line to stderr, then serves MCP over stdin/stdout until st
 time="..." level=info msg="starting meshery-mcp-server version=... commit=... meshery_url=http://localhost:9081 token_configured=false transport=stdio" app=meshery-mcp-server
 ```
 
+To print the version and exit, without loading any configuration:
+
+```sh
+./bin/meshery-mcp-server --version   # meshery-mcp-server v0.0.0-unknown (commit ...)
+```
+
 To serve Streamable HTTP on localhost instead:
 
 ```sh
