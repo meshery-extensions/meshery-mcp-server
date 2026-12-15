@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 
 	"github.com/meshery/meshkit/logger"
@@ -65,7 +66,7 @@ func parseFlags(fs *flag.FlagSet, args []string) (cliArgs, error) {
 	// flag.Int interprets a leading zero as octal.
 	var flags config.Flags
 	fs.Func("port", "http only: decimal `port` to listen on (default 8080; env MESHERY_MCP_PORT)", func(value string) error {
-		port, err := strconv.Atoi(value)
+		port, err := strconv.Atoi(strings.TrimSpace(value))
 		if err != nil {
 			return err
 		}
