@@ -47,6 +47,8 @@ func TestParseDecimalPort(t *testing.T) {
 		{"05000", 5000},
 		{"08080", 8080},
 		{"065536", 65536}, // Config validation rejects this after parsing.
+		{"8080\n", 8080},  // As from --port "$(cat port.txt)".
+		{" 08080 ", 8080},
 	} {
 		t.Run(tt.input, func(t *testing.T) {
 			fs := flag.NewFlagSet(appName, flag.ContinueOnError)

@@ -212,8 +212,10 @@ func Load(configPath string, flags Flags) (*Config, error) {
 		// Handle these values before Viper's weak integer conversion.
 		switch port := v.Get(keyTransportPort).(type) {
 		case string:
-			// Viper would interpret a leading zero as octal.
-			n, err := strconv.Atoi(port)
+			// Viper would interpret a leading zero as octal. Trimmed: a port
+			// from a file or secret often ends in a newline, as with the
+			// other settings.
+			n, err := strconv.Atoi(strings.TrimSpace(port))
 			if err != nil {
 				return nil, ErrDecodeConfig(errors.New("transport.port must be a decimal integer"))
 			}
