@@ -4,11 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	modelv1beta1 "github.com/meshery/schemas/models/v1beta1/model"
+	componentv1beta3 "github.com/meshery/schemas/models/v1beta3/component"
 )
 
 func TestValidateComponentConfig_ArgumentsAndErrors(t *testing.T) {
@@ -43,15 +47,18 @@ func TestValidateComponentConfig_ArgumentsAndErrors(t *testing.T) {
 		wantError(t, err, ErrValidateComponentConfigCode, `"c1"`, "boom")
 	})
 
-	t.Run("rejects empty, invalid, and external-ref schemas", func(t *testing.T) {
+	t.Run("rejects empty, invalid, cyclic, and external-ref schemas", func(t *testing.T) {
 		badSchemas := map[string]string{
-			"empty":         "",
-			"whitespace":    "  \n ",
-			"invalid JSON":  "{not json",
-			"trailing text": `{"type":"object"} trailing`,
-			"non-schema":    `{"type":123}`,
-			"file ref":      `{"$ref":"file:///etc/passwd"}`,
-			"http ref":      `{"$ref":"https://example.com/schema.json"}`,
+			"empty":                   "",
+			"whitespace":              "  \n ",
+			"invalid JSON":            "{not json",
+			"trailing text":           `{"type":"object"} trailing`,
+			"non-schema":              `{"type":123}`,
+			"file ref":                `{"$ref":"file:///etc/passwd"}`,
+			"http ref":                `{"$ref":"https://example.com/schema.json"}`,
+			"direct ref cycle":        `{"$ref":"#"}`,
+			"mutual ref cycle":        `{"$defs":{"a":{"$ref":"#/$defs/b"},"b":{"$ref":"#/$defs/a"}},"$ref":"#/$defs/a"}`,
+			"nested branch ref cycle": `{"anyOf":[{"$ref":"#"}]}`,
 		}
 		for name, schema := range badSchemas {
 			t.Run(name, func(t *testing.T) {
@@ -280,4 +287,166 @@ func TestValidateComponentConfig_MCP(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestValidateComponentConfig_RecursiveSchema(t *testing.T) {
+	ctx := context.Background()
+	def := podDefinition(t)
+	def.Component.Schema = `{
+	  "type": "object",
+	  "required": ["name"],
+	  "properties": {
+	    "name": {"type": "string"},
+	    "child": {"$ref": "#"}
+	  }
+	}`
+	h := &componentHandler{registry: &fakeRegistry{component: def}}
+
+	t.Run("accepts nested recursive configuration", func(t *testing.T) {
+		_, out, err := h.validateComponentConfig(ctx, nil, ValidateComponentConfigIn{
+			ID: componentID,
+			Configuration: map[string]any{
+				"name": "root",
+				"child": map[string]any{
+					"name": "leaf",
+				},
+			},
+		})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if !out.Valid || len(out.Errors) != 0 {
+			t.Errorf("out = %+v, want valid=true", out)
+		}
+	})
+
+	t.Run("reports configuration errors inside recursive child", func(t *testing.T) {
+		_, out, err := h.validateComponentConfig(ctx, nil, ValidateComponentConfigIn{
+			ID: componentID,
+			Configuration: map[string]any{
+				"name": "root",
+				"child": map[string]any{
+					"name": 123,
+				},
+			},
+		})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if out.Valid || len(out.Errors) != 1 || out.Errors[0].Path != "/child/name" {
+			t.Errorf("out = %+v, want single error at /child/name", out)
+		}
+	})
+}
+
+// testdata/kubernetes-service.schema.json is copied unmodified from component.schema in
+// github.com/meshery/meshery at commit 01b88310e13df393e84899a49beb070c2fb28aee
+// (models/kubernetes/v1.37.1/v1.0.0/components/Service.json). Service is used
+// because ConfigMap defines no required properties in its Kubernetes schema.
+func TestValidateComponentConfig_RealSchema(t *testing.T) {
+	schemaBytes, err := os.ReadFile("testdata/kubernetes-service.schema.json")
+	if err != nil {
+		t.Fatalf("read Service schema fixture: %v", err)
+	}
+
+	const serviceID = "6a5f3b2d-9e4c-4d7f-8b8a-2c3d4e5f6a71"
+	serviceDef := componentv1beta3.ComponentDefinition{
+		ID:          mustUUID(t, serviceID),
+		DisplayName: "Service",
+		Description: "Kubernetes Service",
+		Component: componentv1beta3.Component{
+			Kind:    "Service",
+			Version: "v1",
+			Schema:  string(schemaBytes),
+		},
+		ModelReference: modelv1beta1.ModelReference{
+			Name:  "kubernetes",
+			Model: modelv1beta1.Model{Version: "v1.37.1"},
+		},
+	}
+
+	ctx := context.Background()
+
+	t.Run("accepts matching configuration", func(t *testing.T) {
+		fake := &fakeRegistry{component: serviceDef}
+		h := &componentHandler{registry: fake}
+
+		_, out, err := h.validateComponentConfig(ctx, nil, ValidateComponentConfigIn{
+			ID: serviceID,
+			Configuration: map[string]any{
+				"spec": map[string]any{
+					"type":     "ClusterIP",
+					"selector": map[string]any{"app": "web"},
+					"ports": []any{
+						map[string]any{
+							"name":       "http",
+							"port":       float64(80),
+							"protocol":   "TCP",
+							"targetPort": float64(8080),
+						},
+						map[string]any{
+							"name":       "metrics",
+							"port":       float64(9090),
+							"targetPort": "metrics",
+						},
+					},
+				},
+			},
+		})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if fake.calls != 1 || fake.gotID != serviceID {
+			t.Errorf("registry calls=%d id=%q, want 1 and %q", fake.calls, fake.gotID, serviceID)
+		}
+		if !out.Valid || out.Errors == nil || len(out.Errors) != 0 {
+			t.Errorf("out = %+v, want valid=true and empty non-nil errors", out)
+		}
+	})
+
+	t.Run("reports wrong field type", func(t *testing.T) {
+		h := &componentHandler{registry: &fakeRegistry{component: serviceDef}}
+
+		_, out, err := h.validateComponentConfig(ctx, nil, ValidateComponentConfigIn{
+			ID: serviceID,
+			Configuration: map[string]any{
+				"spec": map[string]any{
+					"ports": []any{
+						map[string]any{
+							"port": "eighty",
+						},
+					},
+				},
+			},
+		})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if out.Valid || len(out.Errors) != 1 || out.Errors[0].Path != "/spec/ports/0/port" || out.Errors[0].Message == "" {
+			t.Errorf("out = %+v, want single type error at /spec/ports/0/port", out)
+		}
+	})
+
+	t.Run("reports missing required field", func(t *testing.T) {
+		h := &componentHandler{registry: &fakeRegistry{component: serviceDef}}
+
+		_, out, err := h.validateComponentConfig(ctx, nil, ValidateComponentConfigIn{
+			ID: serviceID,
+			Configuration: map[string]any{
+				"spec": map[string]any{
+					"ports": []any{
+						map[string]any{
+							"name": "http",
+						},
+					},
+				},
+			},
+		})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if out.Valid || len(out.Errors) != 1 || out.Errors[0].Path != "/spec/ports/0/port" || !strings.Contains(out.Errors[0].Message, `"port"`) {
+			t.Errorf("out = %+v, want single missing-required error at /spec/ports/0/port", out)
+		}
+	})
 }
