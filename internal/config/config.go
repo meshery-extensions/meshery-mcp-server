@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -58,6 +59,19 @@ const (
 var (
 	fileTokenKeys     = []string{"meshery.token", "auth.token"}
 	fileAccessKeyKeys = []string{"transport.access_key", "transport.accesskey"}
+
+	// fileKeys are the settings a config file may contain. Any other key,
+	// such as a misspelled meshery.ur1, is rejected instead of being
+	// silently ignored in favour of the default.
+	fileKeys = []string{
+		keyMesheryURL,
+		keyTransportMode,
+		keyTransportHost,
+		keyTransportPort,
+		keyLogLevel,
+		keyLogFormat,
+		keyToolsToolsets,
+	}
 )
 
 const (
@@ -175,6 +189,18 @@ func Load(configPath string, flags Flags) (*Config, error) {
 			if v.IsSet(key) {
 				return nil, ErrAccessKeyInConfigFile(key)
 			}
+		}
+		// Only defaults are set so far, and every default is a file key,
+		// so any other key came from the file.
+		var unknown []string
+		for _, key := range v.AllKeys() {
+			if !slices.Contains(fileKeys, key) {
+				unknown = append(unknown, key)
+			}
+		}
+		if len(unknown) > 0 {
+			slices.Sort(unknown)
+			return nil, ErrUnknownConfigKeys(unknown, configPath)
 		}
 	}
 
