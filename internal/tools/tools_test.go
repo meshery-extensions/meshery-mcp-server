@@ -205,7 +205,7 @@ func TestRegister_ReturnsToolNames(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Register: %v", err)
 	}
-	want := []string{"search_components", "get_component", "list_connections", "list_designs", "list_environments", "list_models", "get_model", "list_relationships", "get_cluster", "connect_cluster", "disconnect_cluster", "get_cluster_resources", "get_cluster_nodes"}
+	want := []string{"search_components", "get_component", "validate_component_config", "list_connections", "list_designs", "list_environments", "list_models", "get_model", "list_relationships", "get_cluster", "connect_cluster", "disconnect_cluster", "get_cluster_resources", "get_cluster_nodes"}
 	if !slices.Equal(names, want) {
 		t.Errorf("names = %v, want %v", names, want)
 	}
@@ -213,19 +213,20 @@ func TestRegister_ReturnsToolNames(t *testing.T) {
 
 func TestTools_List(t *testing.T) {
 	wantRequired := map[string][]string{
-		"search_components":     nil,
-		"get_component":         {"id"},
-		"get_cluster":           {"id"},
-		"connect_cluster":       {"id"},
-		"disconnect_cluster":    {"id"},
-		"get_cluster_resources": {"id"},
-		"get_cluster_nodes":     {"id"},
-		"list_connections":      nil,
-		"list_designs":          nil,
-		"list_environments":     nil,
-		"list_models":           nil,
-		"get_model":             {"id"},
-		"list_relationships":    nil,
+		"search_components":         nil,
+		"get_component":             {"id"},
+		"validate_component_config": {"configuration", "id"},
+		"get_cluster":               {"id"},
+		"connect_cluster":           {"id"},
+		"disconnect_cluster":        {"id"},
+		"get_cluster_resources":     {"id"},
+		"get_cluster_nodes":         {"id"},
+		"list_connections":          nil,
+		"list_designs":              nil,
+		"list_environments":         nil,
+		"list_models":               nil,
+		"get_model":                 {"id"},
+		"list_relationships":        nil,
 	}
 	var want []string
 	for name := range wantRequired {
@@ -380,6 +381,10 @@ func TestTools_RegistryErrorHasCode(t *testing.T) {
 			_, _, err := (&componentHandler{registry: r}).getComponent(ctx, nil, GetComponentIn{ID: "c1"})
 			return err
 		}},
+		"validate_component_config": {ErrValidateComponentConfigCode, func() error {
+			_, _, err := (&componentHandler{registry: r}).validateComponentConfig(ctx, nil, ValidateComponentConfigIn{ID: "c1", Configuration: map[string]any{}})
+			return err
+		}},
 		"list_models": {ErrListModelsCode, func() error {
 			_, _, err := (&modelHandler{registry: r}).listModels(ctx, nil, ListModelsIn{})
 			return err
@@ -516,6 +521,8 @@ func TestToolErrorCodes_Unique(t *testing.T) {
 		ErrNegativeArgumentCode,
 		ErrSearchComponentsCode,
 		ErrGetComponentCode,
+		ErrValidateComponentConfigCode,
+		ErrComponentSchemaCode,
 		ErrListModelsCode,
 		ErrGetModelCode,
 		ErrListRelationshipsCode,
