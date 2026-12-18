@@ -77,6 +77,16 @@ func TestLoad(t *testing.T) {
 			wantErr: "Token is not allowed in the config file"},
 		{name: "token under auth in file", fileYAML: "auth:\n  token: file-token\n",
 			wantErr: "Token is not allowed in the config file"},
+		{name: "misspelled key in file", fileYAML: "meshery:\n  ur1: https://file.example:9081\n",
+			wantErr: "Unknown key in the config file"},
+		{name: "misspelled nested key in file", fileYAML: "log:\n  levle: debug\n",
+			wantErr: "Unknown key in the config file"},
+		{name: "unknown section in file", fileYAML: "server:\n  url: https://file.example:9081\n",
+			wantErr: "Unknown key in the config file"},
+		{name: "every documented key in file", fileYAML: "meshery:\n  url: https://file.example:9081\n" +
+			"transport:\n  mode: stdio\n  host: 127.0.0.1\n  port: 8080\nlog:\n  level: warn\n  format: json\n" +
+			"tools:\n  toolsets: [models]\n",
+			wantURL: "https://file.example:9081", wantLevel: "warn"},
 	}
 
 	for _, tt := range tests {
@@ -480,5 +490,35 @@ func TestConfigErrorCodes_Unique(t *testing.T) {
 			t.Errorf("duplicate error code %q", code)
 		}
 		seen[code] = true
+	}
+}
+
+func TestLoad_UnknownConfigKeysAreListed(t *testing.T) {
+	t.Setenv(envMesheryURL, "")
+	t.Setenv(envLogLevel, "")
+	clearTransportEnv(t)
+	path := writeConfigFile(t, "meshery:\n  ur1: https://file.example:9081\nlog:\n  levle: debug\n  level: info\n")
+
+	_, err := Load(path, Flags{})
+	if err == nil {
+		t.Fatal("want an error for unknown keys, got nil")
+	}
+	if got := errors.GetCode(err); got != ErrUnknownConfigKeysCode {
+		t.Errorf("code = %q, want %q", got, ErrUnknownConfigKeysCode)
+	}
+	if ld := errors.GetLDescription(err); !strings.Contains(ld, "log.levle, meshery.ur1") {
+		t.Errorf("long description %q does not list the unknown keys in order", ld)
+	}
+}
+
+// The example config documents every setting, so it must load.
+func TestLoad_ExampleConfig(t *testing.T) {
+	t.Setenv(envMesheryURL, "")
+	t.Setenv(envLogLevel, "")
+	t.Setenv(envLogFormat, "")
+	t.Setenv(envToolsToolsets, "")
+	clearTransportEnv(t)
+	if _, err := Load(filepath.Join("..", "..", "config_example.yml"), Flags{}); err != nil {
+		t.Fatalf("config_example.yml: %v", err)
 	}
 }
