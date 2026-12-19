@@ -2,6 +2,7 @@ package tools
 
 import (
 	"context"
+	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -90,7 +91,7 @@ var (
 )
 
 func (h *clusterHandler) getCluster(ctx context.Context, _ *mcp.CallToolRequest, in ClusterIDIn) (*mcp.CallToolResult, ClusterOut, error) {
-	if in.ID == "" {
+	if strings.TrimSpace(in.ID) == "" {
 		return nil, ClusterOut{}, ErrRequiredArgument("id")
 	}
 	c, err := h.registry.GetCluster(ctx, in.ID)
@@ -101,7 +102,7 @@ func (h *clusterHandler) getCluster(ctx context.Context, _ *mcp.CallToolRequest,
 }
 
 func (h *clusterHandler) connectCluster(ctx context.Context, _ *mcp.CallToolRequest, in ClusterIDIn) (*mcp.CallToolResult, ClusterOut, error) {
-	if in.ID == "" {
+	if strings.TrimSpace(in.ID) == "" {
 		return nil, ClusterOut{}, ErrRequiredArgument("id")
 	}
 	c, err := h.registry.ConnectCluster(ctx, in.ID)
@@ -112,7 +113,7 @@ func (h *clusterHandler) connectCluster(ctx context.Context, _ *mcp.CallToolRequ
 }
 
 func (h *clusterHandler) disconnectCluster(ctx context.Context, _ *mcp.CallToolRequest, in ClusterIDIn) (*mcp.CallToolResult, DisconnectClusterOut, error) {
-	if in.ID == "" {
+	if strings.TrimSpace(in.ID) == "" {
 		return nil, DisconnectClusterOut{}, ErrRequiredArgument("id")
 	}
 	if err := h.registry.DisconnectCluster(ctx, in.ID); err != nil {
@@ -122,7 +123,7 @@ func (h *clusterHandler) disconnectCluster(ctx context.Context, _ *mcp.CallToolR
 }
 
 func (h *clusterHandler) getClusterResources(ctx context.Context, _ *mcp.CallToolRequest, in ClusterIDIn) (*mcp.CallToolResult, ClusterItemsOut, error) {
-	if in.ID == "" {
+	if strings.TrimSpace(in.ID) == "" {
 		return nil, ClusterItemsOut{}, ErrRequiredArgument("id")
 	}
 	items, err := h.registry.GetClusterResources(ctx, in.ID)
@@ -136,7 +137,7 @@ func (h *clusterHandler) getClusterResources(ctx context.Context, _ *mcp.CallToo
 }
 
 func (h *clusterHandler) getClusterNodes(ctx context.Context, _ *mcp.CallToolRequest, in ClusterIDIn) (*mcp.CallToolResult, ClusterItemsOut, error) {
-	if in.ID == "" {
+	if strings.TrimSpace(in.ID) == "" {
 		return nil, ClusterItemsOut{}, ErrRequiredArgument("id")
 	}
 	items, err := h.registry.GetClusterNodes(ctx, in.ID)

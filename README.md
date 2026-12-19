@@ -177,6 +177,12 @@ This prints a startup line to stderr, then serves MCP over stdin/stdout until st
 time="..." level=info msg="starting meshery-mcp-server version=... commit=... meshery_url=http://localhost:9081 token_configured=false transport=stdio" app=meshery-mcp-server
 ```
 
+To print the version and exit, without loading any configuration:
+
+```sh
+./bin/meshery-mcp-server --version   # meshery-mcp-server v0.0.0-unknown (commit ...)
+```
+
 To serve Streamable HTTP on localhost instead:
 
 ```sh
@@ -192,7 +198,7 @@ Clients must send `Authorization: Bearer $MESHERY_MCP_ACCESS_KEY`. To call the t
 make docker-run
 ```
 
-This builds the image and runs it over stdio. Inside a container, `localhost` refers to the container itself, so `make docker-run` points the server at `http://host.docker.internal:9081` by default. Override it with `DOCKER_MESHERY_SERVER_URL`. `MESHERY_API_TOKEN` and `MESHERY_MCP_TOOLSETS` are forwarded from your shell.
+This builds the image and runs it over stdio. Inside a container, `localhost` refers to the container itself, so `make docker-run` points the server at `http://host.docker.internal:9081` by default. Override it with `DOCKER_MESHERY_SERVER_URL`. `MESHERY_API_TOKEN`, `MESHERY_MCP_TOOLSETS`, `LOG_LEVEL`, and `LOG_FORMAT` are forwarded from your shell.
 
 ### 5. Connect an MCP client
 

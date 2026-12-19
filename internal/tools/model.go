@@ -2,6 +2,7 @@ package tools
 
 import (
 	"context"
+	"strings"
 
 	modelv1beta1 "github.com/meshery/schemas/models/v1beta1/model"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -126,7 +127,7 @@ type GetModelOut struct {
 }
 
 func (h *modelHandler) getModel(ctx context.Context, _ *mcp.CallToolRequest, in GetModelIn) (*mcp.CallToolResult, GetModelOut, error) {
-	if in.ID == "" {
+	if strings.TrimSpace(in.ID) == "" {
 		return nil, GetModelOut{}, ErrRequiredArgument("id")
 	}
 	m, err := h.registry.GetModel(ctx, in.ID)

@@ -22,6 +22,7 @@ const (
 	ErrAccessKeyInConfigFileCode = "meshery-mcp-server-1019"
 	ErrInvalidLogFormatCode      = "meshery-mcp-server-1023"
 	ErrInvalidToolsetCode        = "meshery-mcp-server-1029"
+	ErrUnknownConfigKeysCode     = "meshery-mcp-server-1040"
 )
 
 // ErrReadConfigFile is returned when the --config file cannot be read or parsed.
@@ -138,4 +139,14 @@ func ErrInvalidToolset(name string) error {
 		[]string{fmt.Sprintf("Toolset %q is not supported", name)},
 		[]string{"--toolsets, MESHERY_MCP_TOOLSETS or tools.toolsets contains an unrecognized toolset name"},
 		[]string{"Use a comma-separated list of: " + strings.Join(tools.ValidToolsets(), ", ")})
+}
+
+// ErrUnknownConfigKeys is returned when the config file contains keys that
+// are not settings, usually because of a typo.
+func ErrUnknownConfigKeys(keys []string, path string) error {
+	return errors.New(ErrUnknownConfigKeysCode, errors.Alert,
+		[]string{"Unknown key in the config file"},
+		[]string{fmt.Sprintf("%q contains unknown keys: %s", path, strings.Join(keys, ", "))},
+		[]string{"A key in the file passed with --config is misspelled or is not a setting; it would otherwise be ignored and the default used"},
+		[]string{"Fix or remove the key. Valid keys: " + strings.Join(fileKeys, ", ")})
 }

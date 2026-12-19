@@ -80,7 +80,7 @@ cp config_example.yml config.local.yaml
 
 `*.local.yaml`, `/config.yaml` and `*.env` are in `.gitignore`, so files with these names cannot be committed by accident.
 
-If `--config` points to a file that does not exist or is not valid YAML, the server exits with an error rather than silently falling back to the defaults. The same applies if the file contains a secret (`meshery.token`, `auth.token` or `transport.access_key`).
+If `--config` points to a file that does not exist or is not valid YAML, the server exits with an error rather than silently falling back to the defaults. The same applies if the file contains a secret (`meshery.token`, `auth.token` or `transport.access_key`). It also exits if the file contains a key that is not one of the settings above, such as a misspelled `meshery.ur1`, and the error lists the unknown keys.
 
 ## Handling the token
 
@@ -199,7 +199,7 @@ Docker is not supported for the HTTP transport yet: inside a container, loopback
 |---|---|
 | `make run` | Builds and runs the binary. Uses your shell's environment variables. |
 | `make run ARGS="--config config.local.yaml"` | Same, with flags passed through. |
-| `make docker-run` | Builds the image and runs it over stdio. Forwards `MESHERY_API_TOKEN` and `MESHERY_MCP_TOOLSETS` from your shell. |
+| `make docker-run` | Builds the image and runs it over stdio. Forwards `MESHERY_API_TOKEN`, `MESHERY_MCP_TOOLSETS`, `LOG_LEVEL`, and `LOG_FORMAT` from your shell. |
 
 `make docker-run` sets the URL from `DOCKER_MESHERY_SERVER_URL` (default `http://host.docker.internal:9081`), not from `MESHERY_SERVER_URL`. That way a `localhost` URL exported for native runs does not leak into the container, where it would point at the container itself. To override it:
 
