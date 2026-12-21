@@ -6,8 +6,10 @@
 package config
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"net"
 	"net/url"
@@ -17,6 +19,7 @@ import (
 	"strings"
 
 	"github.com/spf13/viper"
+	"go.yaml.in/yaml/v3"
 
 	"github.com/meshery-extensions/meshery-mcp-server/internal/tools"
 )
@@ -163,10 +166,44 @@ type Flags struct {
 	Toolsets  *string
 }
 
+// configDecoders keeps Viper's default decoders for non-YAML formats.
+type configDecoders struct{}
+
+func (configDecoders) Decoder(format string) (viper.Decoder, error) {
+	switch strings.ToLower(format) {
+	case "yaml", "yml":
+		return singleDocumentYAML{}, nil
+	default:
+		return viper.NewCodecRegistry().Decoder(format)
+	}
+}
+
+type singleDocumentYAML struct{}
+
+func (singleDocumentYAML) Decode(data []byte, dst map[string]any) error {
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+	if err := dec.Decode(&dst); err != nil {
+		if errors.Is(err, io.EOF) {
+			return nil // Empty files use the defaults.
+		}
+		return err
+	}
+
+	// Viper's default YAML decoder silently ignores everything after the first document.
+	var extra yaml.Node
+	if err := dec.Decode(&extra); err != nil {
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		return err
+	}
+	return errors.New("configuration must contain only one YAML document")
+}
+
 // Load builds the configuration. configPath is optional; an empty string
 // means no file is read.
 func Load(configPath string, flags Flags) (*Config, error) {
-	v := viper.New()
+	v := viper.NewWithOptions(viper.WithDecoderRegistry(configDecoders{}))
 	v.SetDefault(keyMesheryURL, defaultMesheryURL)
 	v.SetDefault(keyTransportMode, string(defaultTransportMode))
 	v.SetDefault(keyTransportHost, defaultTransportHost)
