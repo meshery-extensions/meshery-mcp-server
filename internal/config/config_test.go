@@ -50,16 +50,43 @@ func TestLoad(t *testing.T) {
 		{name: "invalid scheme", envURL: "ftp://x", wantErr: "Invalid Meshery server URL"},
 		{name: "missing scheme", envURL: "localhost:9081", wantErr: "Invalid Meshery server URL"},
 		{name: "unparsable URL", envURL: "http://u:p@host:90x81", wantErr: "Invalid Meshery server URL"},
+		{name: "hostless http URL with port", envURL: "http://:9081", wantErr: "Invalid Meshery server URL"},
+		{name: "hostless https URL with port", envURL: "https://:443", wantErr: "Invalid Meshery server URL"},
+		{name: "hostless http URL in file", fileYAML: "meshery:\n  url: http://:9081\n", wantErr: "Invalid Meshery server URL"},
+		{name: "empty host http URL", envURL: "http://", wantErr: "Invalid Meshery server URL"},
+		{name: "empty host with path", envURL: "http:///path", wantErr: "Invalid Meshery server URL"},
+		{name: "valid localhost URL", envURL: "http://localhost:9081",
+			wantURL: "http://localhost:9081", wantLevel: LogLevelInfo},
+		{name: "valid IPv4 URL", envURL: "http://127.0.0.1:9081",
+			wantURL: "http://127.0.0.1:9081", wantLevel: LogLevelInfo},
+		{name: "valid IPv6 URL", envURL: "http://[::1]:9081",
+			wantURL: "http://[::1]:9081", wantLevel: LogLevelInfo},
+		{name: "valid domain URL", envURL: "https://example.com:443",
+			wantURL: "https://example.com:443", wantLevel: LogLevelInfo},
 		{name: "invalid log level", envLevel: "verbose", wantErr: "Invalid log level"},
 		{name: "missing file", path: filepath.Join(t.TempDir(), "nope.yaml"), wantErr: "Unable to read the config file"},
 
 		// Token
 		{name: "token from the environment", envToken: "env-token",
 			wantURL: defaultMesheryURL, wantToken: "env-token", wantLevel: LogLevelInfo},
+		{name: "token whitespace is trimmed", envToken: " env-token\r\n", //nolint:gosec // G101: test fixture, not a credential
+			wantURL: defaultMesheryURL, wantToken: "env-token", wantLevel: LogLevelInfo},
+		{name: "whitespace-only token counts as unset", envToken: "   \n\t ",
+			wantURL: defaultMesheryURL, wantToken: "", wantLevel: LogLevelInfo},
 		{name: "token under meshery in file", fileYAML: "meshery:\n  token: file-token\n",
 			wantErr: "Token is not allowed in the config file"},
 		{name: "token under auth in file", fileYAML: "auth:\n  token: file-token\n",
 			wantErr: "Token is not allowed in the config file"},
+		{name: "misspelled key in file", fileYAML: "meshery:\n  ur1: https://file.example:9081\n",
+			wantErr: "Unknown key in the config file"},
+		{name: "misspelled nested key in file", fileYAML: "log:\n  levle: debug\n",
+			wantErr: "Unknown key in the config file"},
+		{name: "unknown section in file", fileYAML: "server:\n  url: https://file.example:9081\n",
+			wantErr: "Unknown key in the config file"},
+		{name: "every documented key in file", fileYAML: "meshery:\n  url: https://file.example:9081\n" +
+			"transport:\n  mode: stdio\n  host: 127.0.0.1\n  port: 8080\nlog:\n  level: warn\n  format: json\n" +
+			"tools:\n  toolsets: [models]\n",
+			wantURL: "https://file.example:9081", wantLevel: "warn"},
 	}
 
 	for _, tt := range tests {
@@ -125,10 +152,57 @@ func TestLoad_Transport(t *testing.T) {
 	}{
 		{name: "defaults to stdio",
 			want: TransportConfig{Mode: TransportStdio, Host: defaultTransportHost, Port: defaultTransportPort}},
+		{name: "default stdio ignores service port URL", envPort: "tcp://127.0.0.1:8080",
+			want: TransportConfig{Mode: TransportStdio, Host: defaultTransportHost, Port: defaultTransportPort}},
+		{name: "stdio accepts numeric port environment variable", envPort: "8080",
+			want: TransportConfig{Mode: TransportStdio, Host: defaultTransportHost, Port: defaultTransportPort}},
+		{name: "stdio flag overrides HTTP mode with service port URL", envMode: "http", envPort: "tcp://127.0.0.1:8080",
+			flags: Flags{Transport: str("stdio")},
+			want:  TransportConfig{Mode: TransportStdio, Host: defaultTransportHost, Port: defaultTransportPort}},
+		{name: "http rejects service port URL", envMode: "http", envPort: "tcp://127.0.0.1:8080", envKey: key,
+			wantErr: "Unable to decode configuration"},
 		{name: "http from env", envMode: "HTTP", envPort: "9000", envKey: key,
 			want: TransportConfig{Mode: TransportHTTP, Host: defaultTransportHost, Port: 9000, AccessKey: key}},
+		{name: "padded decimal port from env", envMode: "http", envPort: "05000", envKey: key,
+			want: TransportConfig{Mode: TransportHTTP, Host: defaultTransportHost, Port: 5000, AccessKey: key}},
+		{name: "padded port containing eight", envMode: "http", envPort: "08080", envKey: key,
+			want: TransportConfig{Mode: TransportHTTP, Host: defaultTransportHost, Port: 8080, AccessKey: key}},
+		{name: "padded port out of range", envMode: "http", envPort: "065536", envKey: key,
+			wantErr: "Invalid port"},
+		{name: "port with trailing newline from env", envMode: "http", envPort: "9000\n", envKey: key,
+			want: TransportConfig{Mode: TransportHTTP, Host: defaultTransportHost, Port: 9000, AccessKey: key}},
+		{name: "port with surrounding whitespace from env", envMode: "http", envPort: " \t08080\r\n", envKey: key,
+			want: TransportConfig{Mode: TransportHTTP, Host: defaultTransportHost, Port: 8080, AccessKey: key}},
+		{name: "quoted YAML port with surrounding spaces", fileYAML: "transport:\n  mode: http\n  port: \" 7000 \"\n", envKey: key,
+			want: TransportConfig{Mode: TransportHTTP, Host: defaultTransportHost, Port: 7000, AccessKey: key}},
+		{name: "whitespace-only port", envMode: "http", envPort: " \n", envKey: key,
+			wantErr: "Unable to decode configuration"},
+		{name: "port with inner whitespace", envMode: "http", envPort: "80 80", envKey: key,
+			wantErr: "Unable to decode configuration"},
+		{name: "port flag overrides invalid environment port", envMode: "http", envPort: "invalid", envKey: key,
+			flags: Flags{Port: num(8181)},
+			want:  TransportConfig{Mode: TransportHTTP, Host: defaultTransportHost, Port: 8181, AccessKey: key}},
 		{name: "http from file", fileYAML: "transport:\n  mode: http\n  host: localhost\n  port: 7000\n", envKey: key,
 			want: TransportConfig{Mode: TransportHTTP, Host: "localhost", Port: 7000, AccessKey: key}},
+		{name: "integer YAML port", fileYAML: "transport:\n  mode: http\n  port: 8080\n", envKey: key,
+			want: TransportConfig{Mode: TransportHTTP, Host: defaultTransportHost, Port: 8080, AccessKey: key}},
+		{name: "true YAML port", fileYAML: "transport:\n  mode: http\n  port: true\n", envKey: key,
+			wantErr: "Invalid port"},
+		{name: "false YAML port", fileYAML: "transport:\n  mode: http\n  port: false\n", envKey: key,
+			wantErr: "Invalid port"},
+		{name: "true YAML port ignored in stdio", fileYAML: "transport:\n  mode: stdio\n  port: true\n",
+			want: TransportConfig{Mode: TransportStdio, Host: defaultTransportHost, Port: defaultTransportPort}},
+		{name: "false YAML port ignored in stdio", fileYAML: "transport:\n  mode: stdio\n  port: false\n",
+			want: TransportConfig{Mode: TransportStdio, Host: defaultTransportHost, Port: defaultTransportPort}},
+		{name: "environment port overrides boolean YAML port", fileYAML: "transport:\n  mode: http\n  port: true\n", envPort: "9000", envKey: key,
+			want: TransportConfig{Mode: TransportHTTP, Host: defaultTransportHost, Port: 9000, AccessKey: key}},
+		{name: "flag port overrides boolean YAML port", fileYAML: "transport:\n  mode: http\n  port: false\n", envKey: key,
+			flags: Flags{Port: num(8181)},
+			want:  TransportConfig{Mode: TransportHTTP, Host: defaultTransportHost, Port: 8181, AccessKey: key}},
+		{name: "fractional YAML port", fileYAML: "transport:\n  mode: http\n  port: 8080.5\n", envKey: key,
+			wantErr: "Invalid port"},
+		{name: "fractional YAML port ignored in stdio", fileYAML: "transport:\n  mode: stdio\n  port: 8080.5\n",
+			want: TransportConfig{Mode: TransportStdio, Host: defaultTransportHost, Port: 8080}},
 		{name: "flags beat env", envMode: "stdio", envPort: "9000", envKey: key,
 			flags: Flags{Transport: str("http"), Port: num(8181)},
 			want:  TransportConfig{Mode: TransportHTTP, Host: defaultTransportHost, Port: 8181, AccessKey: key}},
@@ -143,6 +217,10 @@ func TestLoad_Transport(t *testing.T) {
 		{name: "http without access key", flags: Flags{Transport: str("http")},
 			wantErr: "HTTP access key is required"},
 		{name: "http with short access key", flags: Flags{Transport: str("http")}, envKey: "too-short",
+			wantErr: "HTTP access key is required"},
+		{name: "access key whitespace is trimmed", flags: Flags{Transport: str("http")}, envKey: " " + key + "\n",
+			want: TransportConfig{Mode: TransportHTTP, Host: defaultTransportHost, Port: defaultTransportPort, AccessKey: key}},
+		{name: "short access key padded with a newline", flags: Flags{Transport: str("http")}, envKey: key[1:] + "\n",
 			wantErr: "HTTP access key is required"},
 		{name: "access key in file", fileYAML: "transport:\n  access_key: in-file\n",
 			wantErr: "Access key is not allowed in the config file"},
@@ -333,5 +411,114 @@ func TestLoad_LogFormat(t *testing.T) {
 				t.Errorf("Log.Format = %q, want %q", cfg.Log.Format, tt.want)
 			}
 		})
+	}
+}
+
+func TestLoad_Toolsets(t *testing.T) {
+	tests := []struct {
+		name     string
+		env      string
+		fileYAML string
+		flag     *string
+		want     []string
+		wantErr  string
+	}{
+		{name: "defaults to empty (all)", want: nil},
+		{name: "env comma-separated with whitespace and duplicates", env: " Models , designs , models ", want: []string{"models", "designs"}},
+		{name: "yaml list", fileYAML: "tools:\n  toolsets:\n    - components\n    - relationships\n", want: []string{"components", "relationships"}},
+		{name: "env beats file", env: "designs", fileYAML: "tools:\n  toolsets:\n    - models\n", want: []string{"designs"}},
+		{name: "flag beats env and file", env: "designs", fileYAML: "tools:\n  toolsets:\n    - models\n", flag: new("clusters"), want: []string{"clusters"}},
+		{name: "explicit empty flag resets to all", env: "designs", fileYAML: "tools:\n  toolsets:\n    - models\n", flag: new(""), want: nil},
+		{name: "empty env is unset, file applies", env: "", fileYAML: "tools:\n  toolsets:\n    - models\n", want: []string{"models"}},
+		{name: "invalid toolset rejected", env: "models,unknown", wantErr: "Invalid MCP toolset"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv(envMesheryURL, "")
+			t.Setenv(envMesheryToken, "")
+			t.Setenv(envLogLevel, "")
+			t.Setenv(envLogFormat, "")
+			t.Setenv(envToolsToolsets, tt.env)
+			clearTransportEnv(t)
+
+			path := ""
+			if tt.fileYAML != "" {
+				path = writeConfigFile(t, tt.fileYAML)
+			}
+
+			cfg, err := Load(path, Flags{Toolsets: tt.flag})
+			if tt.wantErr != "" {
+				if err == nil || errors.GetSDescription(err) != tt.wantErr {
+					t.Fatalf("want error %q, got %v", tt.wantErr, err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if len(cfg.Tools.Toolsets) != len(tt.want) {
+				t.Fatalf("Toolsets = %v, want %v", cfg.Tools.Toolsets, tt.want)
+			}
+			for i := range tt.want {
+				if cfg.Tools.Toolsets[i] != tt.want[i] {
+					t.Errorf("Toolsets[%d] = %q, want %q", i, cfg.Tools.Toolsets[i], tt.want[i])
+				}
+			}
+		})
+	}
+}
+
+func TestConfigErrorCodes_Unique(t *testing.T) {
+	codes := []string{
+		ErrReadConfigFileCode,
+		ErrDecodeConfigCode,
+		ErrInvalidMesheryURLCode,
+		ErrInvalidLogLevelCode,
+		ErrTokenInConfigFileCode,
+		ErrInvalidTransportCode,
+		ErrNonLoopbackHostCode,
+		ErrInvalidPortCode,
+		ErrAccessKeyRequiredCode,
+		ErrAccessKeyInConfigFileCode,
+		ErrInvalidLogFormatCode,
+		ErrInvalidToolsetCode,
+	}
+	seen := make(map[string]bool, len(codes))
+	for _, code := range codes {
+		if seen[code] {
+			t.Errorf("duplicate error code %q", code)
+		}
+		seen[code] = true
+	}
+}
+
+func TestLoad_UnknownConfigKeysAreListed(t *testing.T) {
+	t.Setenv(envMesheryURL, "")
+	t.Setenv(envLogLevel, "")
+	clearTransportEnv(t)
+	path := writeConfigFile(t, "meshery:\n  ur1: https://file.example:9081\nlog:\n  levle: debug\n  level: info\n")
+
+	_, err := Load(path, Flags{})
+	if err == nil {
+		t.Fatal("want an error for unknown keys, got nil")
+	}
+	if got := errors.GetCode(err); got != ErrUnknownConfigKeysCode {
+		t.Errorf("code = %q, want %q", got, ErrUnknownConfigKeysCode)
+	}
+	if ld := errors.GetLDescription(err); !strings.Contains(ld, "log.levle, meshery.ur1") {
+		t.Errorf("long description %q does not list the unknown keys in order", ld)
+	}
+}
+
+// The example config documents every setting, so it must load.
+func TestLoad_ExampleConfig(t *testing.T) {
+	t.Setenv(envMesheryURL, "")
+	t.Setenv(envLogLevel, "")
+	t.Setenv(envLogFormat, "")
+	t.Setenv(envToolsToolsets, "")
+	clearTransportEnv(t)
+	if _, err := Load(filepath.Join("..", "..", "config_example.yml"), Flags{}); err != nil {
+		t.Fatalf("config_example.yml: %v", err)
 	}
 }

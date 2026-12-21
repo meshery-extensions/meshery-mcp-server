@@ -20,6 +20,8 @@ type Options struct {
 	Version  string
 	Logger   *slog.Logger
 	Registry tools.Registry
+	// Toolsets restricts which MCP toolsets are registered; empty means all.
+	Toolsets []string
 	// Credentials is optional; nil means requests carry no credentials.
 	Credentials CredentialsFunc
 }
@@ -38,7 +40,7 @@ func newServer(opts Options) (*mcp.Server, error) {
 	if opts.Credentials != nil {
 		server.AddReceivingMiddleware(credentialsMiddleware(opts.Credentials))
 	}
-	toolNames, err := tools.Register(server, opts.Registry)
+	toolNames, err := tools.RegisterToolsets(server, opts.Registry, opts.Toolsets)
 	if err != nil {
 		return nil, err
 	}

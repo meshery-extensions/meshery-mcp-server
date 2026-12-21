@@ -27,18 +27,19 @@ type fakeRegistry struct {
 	relationships []relationshipv1alpha3.RelationshipDefinition
 	err           error
 
-	calls       int
-	gotPage     int
-	gotPageSize int
-	gotQuery    string
-	gotKind     string
-	gotModel    string
-	gotID       string
+	calls        int
+	gotPage      int
+	gotPageSize  int
+	gotQuery     string
+	gotKind      string
+	gotModel     string
+	gotID        string
+	gotRelFilter RelationshipFilter
 }
 
-func (f *fakeRegistry) SearchComponents(_ context.Context, query, kind, model string) ([]componentv1beta3.ComponentDefinition, error) {
+func (f *fakeRegistry) SearchComponents(_ context.Context, query, kind, model string, page, pageSize int) ([]componentv1beta3.ComponentDefinition, error) {
 	f.calls++
-	f.gotQuery, f.gotKind, f.gotModel = query, kind, model
+	f.gotQuery, f.gotKind, f.gotModel, f.gotPage, f.gotPageSize = query, kind, model, page, pageSize
 	return f.components, f.err
 }
 
@@ -116,9 +117,9 @@ func (f *fakeRegistry) GetModel(_ context.Context, id string) (modelv1beta1.Mode
 	return f.model, f.err
 }
 
-func (f *fakeRegistry) ListRelationships(_ context.Context, model string) ([]relationshipv1alpha3.RelationshipDefinition, error) {
+func (f *fakeRegistry) ListRelationships(_ context.Context, filter RelationshipFilter, page, pageSize int) ([]relationshipv1alpha3.RelationshipDefinition, error) {
 	f.calls++
-	f.gotModel = model
+	f.gotRelFilter, f.gotPage, f.gotPageSize = filter, page, pageSize
 	return f.relationships, f.err
 }
 
@@ -218,7 +219,7 @@ func TestRegister_ReturnsToolNames(t *testing.T) {
 
 func TestTools_List(t *testing.T) {
 	wantRequired := map[string][]string{
-		"search_components":         {"query"},
+		"search_components":         nil,
 		"get_component":             {"id"},
 		"get_cluster":               {"id"},
 		"connect_cluster":           {"id"},
@@ -366,5 +367,172 @@ func TestTools_RegistryErrorIsToolError(t *testing.T) {
 				t.Errorf("error text = %v, want the operation and the cause", res.Content)
 			}
 		})
+	}
+}
+
+// TestTools_RegistryErrorHasCode gives every tool a plain registry error and
+// checks that it comes back as a MeshKit error with the tool's own code.
+func TestTools_RegistryErrorHasCode(t *testing.T) {
+	ctx := context.Background()
+	r := &fakeRegistry{err: stderrors.New("dial tcp: connection refused")}
+	tests := map[string]struct {
+		code string
+		call func() error
+	}{
+		"search_components": {ErrSearchComponentsCode, func() error {
+			_, _, err := (&componentHandler{registry: r}).searchComponents(ctx, nil, SearchComponentsIn{Query: "q"})
+			return err
+		}},
+		"get_component": {ErrGetComponentCode, func() error {
+			_, _, err := (&componentHandler{registry: r}).getComponent(ctx, nil, GetComponentIn{ID: "c1"})
+			return err
+		}},
+		"list_models": {ErrListModelsCode, func() error {
+			_, _, err := (&modelHandler{registry: r}).listModels(ctx, nil, ListModelsIn{})
+			return err
+		}},
+		"get_model": {ErrGetModelCode, func() error {
+			_, _, err := (&modelHandler{registry: r}).getModel(ctx, nil, GetModelIn{ID: "m1"})
+			return err
+		}},
+		"list_relationships": {ErrListRelationshipsCode, func() error {
+			_, _, err := (&relationshipHandler{registry: r}).listRelationships(ctx, nil, ListRelationshipsIn{})
+			return err
+		}},
+		"list_designs": {ErrListDesignsCode, func() error {
+			_, _, err := (&designHandler{registry: r}).listDesigns(ctx, nil, ListDesignsIn{})
+			return err
+		}},
+		"list_connections": {ErrListConnectionsCode, func() error {
+			_, _, err := (&connectionHandler{registry: r}).listConnections(ctx, nil, ListConnectionsIn{})
+			return err
+		}},
+		"list_environments": {ErrListEnvironmentsCode, func() error {
+			_, _, err := (&environmentHandler{registry: r}).listEnvironments(ctx, nil, ListEnvironmentsIn{})
+			return err
+		}},
+		"get_cluster": {ErrGetClusterCode, func() error {
+			_, _, err := (&clusterHandler{registry: r}).getCluster(ctx, nil, ClusterIDIn{ID: "k1"})
+			return err
+		}},
+		"connect_cluster": {ErrConnectClusterCode, func() error {
+			_, _, err := (&clusterHandler{registry: r}).connectCluster(ctx, nil, ClusterIDIn{ID: "k1"})
+			return err
+		}},
+		"disconnect_cluster": {ErrDisconnectClusterCode, func() error {
+			_, _, err := (&clusterHandler{registry: r}).disconnectCluster(ctx, nil, ClusterIDIn{ID: "k1"})
+			return err
+		}},
+		"get_cluster_resources": {ErrGetClusterResourcesCode, func() error {
+			_, _, err := (&clusterHandler{registry: r}).getClusterResources(ctx, nil, ClusterIDIn{ID: "k1"})
+			return err
+		}},
+		"get_cluster_nodes": {ErrGetClusterNodesCode, func() error {
+			_, _, err := (&clusterHandler{registry: r}).getClusterNodes(ctx, nil, ClusterIDIn{ID: "k1"})
+			return err
+		}},
+	}
+
+	names, err := Register(newServer(), r)
+	if err != nil {
+		t.Fatalf("Register: %v", err)
+	}
+	for _, name := range names {
+		if _, ok := tests[name]; !ok {
+			t.Errorf("tool %q has no case here; add one so its registry error is checked", name)
+		}
+	}
+
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			wantError(t, tt.call(), tt.code, "connection refused")
+		})
+	}
+}
+
+func TestRegisterToolsets(t *testing.T) {
+	t.Run("empty list registers all toolsets", func(t *testing.T) {
+		all, err := Register(newServer(), &fakeRegistry{})
+		if err != nil {
+			t.Fatalf("Register: %v", err)
+		}
+		got, err := RegisterToolsets(newServer(), &fakeRegistry{}, nil)
+		if err != nil {
+			t.Fatalf("RegisterToolsets: %v", err)
+		}
+		if !slices.Equal(got, all) {
+			t.Errorf("got = %v, want %v", got, all)
+		}
+	})
+
+	t.Run("filters and deduplicates with whitespace and mixed case", func(t *testing.T) {
+		got, err := RegisterToolsets(newServer(), &fakeRegistry{}, []string{" Models ", "designs", "models", ""})
+		if err != nil {
+			t.Fatalf("RegisterToolsets: %v", err)
+		}
+		want := []string{"list_designs", "list_models", "get_model"}
+		if !slices.Equal(got, want) {
+			t.Errorf("got = %v, want %v", got, want)
+		}
+	})
+
+	t.Run("unknown toolset returns ErrUnknownToolsetCode", func(t *testing.T) {
+		_, err := RegisterToolsets(newServer(), &fakeRegistry{}, []string{"models", "nonexistent"})
+		wantError(t, err, ErrUnknownToolsetCode, "nonexistent")
+	})
+
+	t.Run("nil server or nil registry still fails", func(t *testing.T) {
+		if _, err := RegisterToolsets(nil, &fakeRegistry{}, []string{"models"}); err == nil {
+			t.Fatal("want error for nil server")
+		}
+		if _, err := RegisterToolsets(newServer(), nil, []string{"models"}); err == nil {
+			t.Fatal("want error for nil registry")
+		}
+	})
+
+	t.Run("each valid toolset registers at least one tool", func(t *testing.T) {
+		for _, ts := range ValidToolsets() {
+			got, err := RegisterToolsets(newServer(), &fakeRegistry{}, []string{ts})
+			if err != nil {
+				t.Fatalf("RegisterToolsets(%q): %v", ts, err)
+			}
+			if len(got) == 0 {
+				t.Errorf("toolset %q registered 0 tools", ts)
+			}
+		}
+	})
+}
+
+func TestValidToolsets_MatchesToolsets(t *testing.T) {
+	sets := toolsets(&fakeRegistry{})
+	want := make([]string, 0, len(sets))
+	for _, ts := range sets {
+		want = append(want, ts.name)
+	}
+	got := ValidToolsets()
+	if !slices.Equal(got, want) {
+		t.Errorf("ValidToolsets() = %v, want %v (keep in sync with toolsets())", got, want)
+	}
+}
+
+func TestToolErrorCodes_Unique(t *testing.T) {
+	codes := []string{
+		ErrServerRequiredCode,
+		ErrRegistryRequiredCode,
+		ErrRequiredArgumentCode,
+		ErrNegativeArgumentCode,
+		ErrSearchComponentsCode,
+		ErrGetComponentCode,
+		ErrListModelsCode,
+		ErrGetModelCode,
+		ErrListRelationshipsCode,
+		ErrUnknownToolsetCode,
+	}
+	seen := make(map[string]bool, len(codes))
+	for _, code := range codes {
+		if seen[code] {
+			t.Errorf("duplicate error code %q", code)
+		}
+		seen[code] = true
 	}
 }

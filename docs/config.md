@@ -7,13 +7,14 @@ meshery-mcp-server reads its configuration once, at startup. To change a setting
 | Setting | Flag | Environment variable | Config file key | Default | Accepted values |
 |---|---|---|---|---|---|
 | Meshery server URL | | `MESHERY_SERVER_URL` | `meshery.url` | `http://localhost:9081` | An `http://` or `https://` URL with a host |
-| Meshery provider token | | `MESHERY_API_TOKEN` | *(not allowed)* | *(none)* | Any string |
+| Meshery provider token | | `MESHERY_API_TOKEN` | *(not allowed)* | *(none)* | Any string (surrounding whitespace is trimmed; whitespace-only counts as unset) |
 | Transport | `--transport` | `MESHERY_MCP_TRANSPORT` | `transport.mode` | `stdio` | `stdio`, `http` (case-insensitive) |
 | HTTP host | `--host` | `MESHERY_MCP_HOST` | `transport.host` | `127.0.0.1` | A loopback address: `127.0.0.1`, `::1`, `localhost` |
 | HTTP port | `--port` | `MESHERY_MCP_PORT` | `transport.port` | `8080` | `1`–`65535` |
-| HTTP access key | | `MESHERY_MCP_ACCESS_KEY` | *(not allowed)* | *(none)* | At least 32 characters; required for `http` |
+| HTTP access key | | `MESHERY_MCP_ACCESS_KEY` | *(not allowed)* | *(none)* | At least 32 characters, not counting surrounding whitespace; required for `http` |
 | Log level | | `LOG_LEVEL` | `log.level` | `info` | `debug`, `info`, `warn`, `error` (case-insensitive) |
 | Log format | | `LOG_FORMAT` | `log.format` | `text` | `text`, `json` (case-insensitive) |
+| Enabled toolsets | `--toolsets` | `MESHERY_MCP_TOOLSETS` | `tools.toolsets` | *(all)* | Comma-separated (env/flag) or YAML list of: `components`, `connections`, `designs`, `environments`, `models`, `relationships`, `clusters` |
 
 The **Meshery server URL** is the address of the Meshery server this MCP server sends requests to. It is not an address this server listens on.
 
@@ -23,6 +24,8 @@ The **transport** is how MCP clients reach this server:
 - `http`: the server listens for [Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http) at `http://<host>:<port>/mcp`, on a loopback address only, and every request must carry the **HTTP access key**. See [Over HTTP (localhost)](#over-http-localhost). The deprecated HTTP+SSE transport is not supported.
 
 **HTTP host**, **HTTP port** and **HTTP access key** apply to the `http` transport only; the access key is not even read otherwise.
+
+**Enabled toolsets** controls which tool domains are registered at startup (empty or unset registers all toolsets; unrecognized names fail startup). This is deployment-level capability scoping to reduce client context size or hide unneeded toolsets, not per-user authorization or RBAC.
 
 The **token** is how the server identifies itself to Meshery:
 
@@ -77,7 +80,7 @@ cp config_example.yml config.local.yaml
 
 `*.local.yaml`, `/config.yaml` and `*.env` are in `.gitignore`, so files with these names cannot be committed by accident.
 
-If `--config` points to a file that does not exist or is not valid YAML, the server exits with an error rather than silently falling back to the defaults. The same applies if the file contains a secret (`meshery.token`, `auth.token` or `transport.access_key`).
+If `--config` points to a file that does not exist or is not valid YAML, the server exits with an error rather than silently falling back to the defaults. The same applies if the file contains a secret (`meshery.token`, `auth.token` or `transport.access_key`). It also exits if the file contains a key that is not one of the settings above, such as a misspelled `meshery.ur1`, and the error lists the unknown keys.
 
 ## Handling the token
 
@@ -177,6 +180,8 @@ Point an MCP client that supports Streamable HTTP at the URL and configure it to
 Authorization: Bearer <the value of MESHERY_MCP_ACCESS_KEY>
 ```
 
+Send the key without surrounding whitespace. The server trims the environment variable, so a key read from a file works on its side, but an HTTP header cannot carry a trailing newline.
+
 The server stops cleanly on Ctrl+C or SIGTERM; a second Ctrl+C exits immediately.
 
 The HTTP transport:
@@ -194,7 +199,7 @@ Docker is not supported for the HTTP transport yet: inside a container, loopback
 |---|---|
 | `make run` | Builds and runs the binary. Uses your shell's environment variables. |
 | `make run ARGS="--config config.local.yaml"` | Same, with flags passed through. |
-| `make docker-run` | Builds the image and runs it over stdio. Forwards `MESHERY_API_TOKEN` from your shell. |
+| `make docker-run` | Builds the image and runs it over stdio. Forwards `MESHERY_API_TOKEN`, `MESHERY_MCP_TOOLSETS`, `LOG_LEVEL`, and `LOG_FORMAT` from your shell. |
 
 `make docker-run` sets the URL from `DOCKER_MESHERY_SERVER_URL` (default `http://host.docker.internal:9081`), not from `MESHERY_SERVER_URL`. That way a `localhost` URL exported for native runs does not leak into the container, where it would point at the container itself. To override it:
 
@@ -245,13 +250,14 @@ Configuration problems and HTTP listen failures stop the server at startup; a sl
 | `meshery-mcp-server-1014` | Token is not allowed in the config file | The config file sets `meshery.token` or `auth.token` | Remove it and set `MESHERY_API_TOKEN` instead |
 | `meshery-mcp-server-1015` | Invalid transport | The transport is not `stdio` or `http` (for example the deprecated `sse`) | Use `stdio` or `http` |
 | `meshery-mcp-server-1016` | HTTP transport must listen on a loopback address | `--host` / `MESHERY_MCP_HOST` is not `127.0.0.1`, `::1` or `localhost` | Use a loopback address; remote access is not supported yet |
-| `meshery-mcp-server-1017` | Invalid port | `--port` / `MESHERY_MCP_PORT` is outside 1–65535 | Use a port between 1 and 65535 |
+| `meshery-mcp-server-1017` | Invalid port | With the `http` transport, `--port` / `MESHERY_MCP_PORT` / `transport.port` is outside 1–65535, has a fractional part, or is a boolean | Use a port between 1 and 65535 |
 | `meshery-mcp-server-1018` | HTTP access key is required | The transport is `http` and `MESHERY_MCP_ACCESS_KEY` is unset or shorter than 32 characters | Set it, for example to the output of `openssl rand -hex 32` |
 | `meshery-mcp-server-1019` | Access key is not allowed in the config file | The config file sets `transport.access_key` | Remove it and set `MESHERY_MCP_ACCESS_KEY` instead |
 | `meshery-mcp-server-1020` | Unable to listen for HTTP connections | The port is in use or the address is unavailable | Pick a free port or stop the process using it |
 | `meshery-mcp-server-1021` | HTTP access key is required | `RunHTTP` was called without an access key (config validation normally catches this first) | Set `MESHERY_MCP_ACCESS_KEY` |
 | `meshery-mcp-server-1022` | HTTP server did not shut down cleanly | Requests were still running when the 5-second shutdown timeout ended | None needed; remaining connections were closed |
 | `meshery-mcp-server-1023` | Invalid log format | `LOG_FORMAT` / `log.format` is not a supported format | Use `text` or `json` |
+| `meshery-mcp-server-1029` | Invalid MCP toolset | `--toolsets`, `MESHERY_MCP_TOOLSETS`, or `tools.toolsets` contains an unrecognized name | Use any of: `components`, `connections`, `designs`, `environments`, `models`, `relationships`, `clusters` |
 
 Logs and error messages never include the token, the access key, or any password embedded in the URL: the startup line logs the URL with the password replaced by `xxxxx`.
 

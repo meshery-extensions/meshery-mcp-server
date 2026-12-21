@@ -2,6 +2,7 @@ package tools
 
 import (
 	"context"
+	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -90,32 +91,44 @@ var (
 )
 
 func (h *clusterHandler) getCluster(ctx context.Context, _ *mcp.CallToolRequest, in ClusterIDIn) (*mcp.CallToolResult, ClusterOut, error) {
+	if strings.TrimSpace(in.ID) == "" {
+		return nil, ClusterOut{}, ErrRequiredArgument("id")
+	}
 	c, err := h.registry.GetCluster(ctx, in.ID)
 	if err != nil {
-		return nil, ClusterOut{}, err
+		return nil, ClusterOut{}, fromRegistry(err, func(err error) error { return ErrGetCluster(err, in.ID) })
 	}
 	return nil, ClusterOut{Cluster: c}, nil
 }
 
 func (h *clusterHandler) connectCluster(ctx context.Context, _ *mcp.CallToolRequest, in ClusterIDIn) (*mcp.CallToolResult, ClusterOut, error) {
+	if strings.TrimSpace(in.ID) == "" {
+		return nil, ClusterOut{}, ErrRequiredArgument("id")
+	}
 	c, err := h.registry.ConnectCluster(ctx, in.ID)
 	if err != nil {
-		return nil, ClusterOut{}, err
+		return nil, ClusterOut{}, fromRegistry(err, func(err error) error { return ErrConnectCluster(err, in.ID) })
 	}
 	return nil, ClusterOut{Cluster: c}, nil
 }
 
 func (h *clusterHandler) disconnectCluster(ctx context.Context, _ *mcp.CallToolRequest, in ClusterIDIn) (*mcp.CallToolResult, DisconnectClusterOut, error) {
+	if strings.TrimSpace(in.ID) == "" {
+		return nil, DisconnectClusterOut{}, ErrRequiredArgument("id")
+	}
 	if err := h.registry.DisconnectCluster(ctx, in.ID); err != nil {
-		return nil, DisconnectClusterOut{}, err
+		return nil, DisconnectClusterOut{}, fromRegistry(err, func(err error) error { return ErrDisconnectCluster(err, in.ID) })
 	}
 	return nil, DisconnectClusterOut{Disconnected: true}, nil
 }
 
 func (h *clusterHandler) getClusterResources(ctx context.Context, _ *mcp.CallToolRequest, in ClusterIDIn) (*mcp.CallToolResult, ClusterItemsOut, error) {
+	if strings.TrimSpace(in.ID) == "" {
+		return nil, ClusterItemsOut{}, ErrRequiredArgument("id")
+	}
 	items, err := h.registry.GetClusterResources(ctx, in.ID)
 	if err != nil {
-		return nil, ClusterItemsOut{}, err
+		return nil, ClusterItemsOut{}, fromRegistry(err, func(err error) error { return ErrGetClusterResources(err, in.ID) })
 	}
 	if items == nil {
 		items = []string{}
@@ -124,9 +137,12 @@ func (h *clusterHandler) getClusterResources(ctx context.Context, _ *mcp.CallToo
 }
 
 func (h *clusterHandler) getClusterNodes(ctx context.Context, _ *mcp.CallToolRequest, in ClusterIDIn) (*mcp.CallToolResult, ClusterItemsOut, error) {
+	if strings.TrimSpace(in.ID) == "" {
+		return nil, ClusterItemsOut{}, ErrRequiredArgument("id")
+	}
 	items, err := h.registry.GetClusterNodes(ctx, in.ID)
 	if err != nil {
-		return nil, ClusterItemsOut{}, err
+		return nil, ClusterItemsOut{}, fromRegistry(err, func(err error) error { return ErrGetClusterNodes(err, in.ID) })
 	}
 	if items == nil {
 		items = []string{}

@@ -82,7 +82,7 @@ func (f *fakeRegistry) record(ctx context.Context) {
 	f.gotToken, f.gotOK = meshery.TokenFromContext(ctx)
 }
 
-func (f *fakeRegistry) SearchComponents(ctx context.Context, _, _, _ string) ([]componentv1beta3.ComponentDefinition, error) {
+func (f *fakeRegistry) SearchComponents(ctx context.Context, _, _, _ string, _, _ int) ([]componentv1beta3.ComponentDefinition, error) {
 	f.record(ctx)
 	return nil, nil
 }
@@ -102,7 +102,7 @@ func (f *fakeRegistry) GetModel(ctx context.Context, _ string) (modelv1beta1.Mod
 	return modelv1beta1.ModelDefinition{}, nil
 }
 
-func (f *fakeRegistry) ListRelationships(ctx context.Context, _ string) ([]relationshipv1alpha3.RelationshipDefinition, error) {
+func (f *fakeRegistry) ListRelationships(ctx context.Context, _ tools.RelationshipFilter, _, _ int) ([]relationshipv1alpha3.RelationshipDefinition, error) {
 	f.record(ctx)
 	return nil, nil
 }
@@ -279,4 +279,41 @@ func TestRunTransport_CleanShutdown(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestNewServer_ToolsetFiltering(t *testing.T) {
+	t.Run("exposes only selected toolsets", func(t *testing.T) {
+		cs, _, _ := start(t, Options{
+			Name:     "test",
+			Registry: &fakeRegistry{},
+			Toolsets: []string{"designs", "relationships"},
+		}, "2026-07-28")
+
+		res, err := cs.ListTools(context.Background(), nil)
+		if err != nil {
+			t.Fatalf("ListTools: %v", err)
+		}
+		var got []string
+		for _, tool := range res.Tools {
+			got = append(got, tool.Name)
+		}
+		slices.Sort(got)
+		want := []string{"list_designs", "list_relationships"}
+		if !slices.Equal(got, want) {
+			t.Errorf("tools = %v, want %v", got, want)
+		}
+
+		if _, err := cs.CallTool(context.Background(), &mcp.CallToolParams{
+			Name:      "get_model",
+			Arguments: map[string]any{"id": "m1"},
+		}); err == nil {
+			t.Fatal("expected disabled tool get_model to be rejected")
+		}
+	})
+
+	t.Run("rejects unknown toolset", func(t *testing.T) {
+		if _, err := newServer(Options{Name: "test", Registry: &fakeRegistry{}, Toolsets: []string{"bogus"}}); err == nil {
+			t.Fatal("want error for unknown toolset, got nil")
+		}
+	})
 }
