@@ -1,64 +1,137 @@
 // Package tools implements the MCP tools the server exposes: actions the AI can invoke.
 //
-// Tools are described by the portable Tool type. Registration adapts them to
-// github.com/modelcontextprotocol/go-sdk's mcp.AddTool, so the handler
-// signature stays SDK-agnostic; only the registration wrapper touches go-sdk
-// types. See docs/adr/0001-mcp-sdk-choice.md.
+// Two kinds of types meet here. Meshery's types (from github.com/meshery/schemas)
+// are what the registry interfaces return. Each tool's In and Out types are
+// what the AI sends and sees; they are part of the tool's contract and carry
+// only the fields the AI needs. Handlers map the first to the second.
+//
+// "Model" in this package always means a Meshery model, never the AI model.
 package tools
 
 import (
-	"context"
+	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// Tool is an SDK-agnostic description of an MCP tool.
-type Tool struct {
-	// Name is the tool's identifier, used in tools/call requests.
-	Name string
-	// Description is shown to clients to help them choose tools.
-	Description string
-	// InputSchema is a JSON Schema (draft-07) describing the tool's input.
-	InputSchema map[string]any
-	// Handler executes the tool. args is the decoded input (a map[string]any
-	// matching InputSchema). It returns the result or an error.
-	Handler func(ctx context.Context, args any) (any, error)
+// Registry is everything the tools need from Meshery. Each domain declares
+// its own narrow interface; an implementation satisfies all of them.
+//
+// Implementations should return MeshKit errors that say what failed: tools
+// pass those to the AI unchanged, and wrap any other error.
+type Registry interface {
+	ComponentRegistry
+	ConnectionRegistry
+	DesignRegistry
+	EnvironmentRegistry
+	ModelRegistry
+	RelationshipRegistry
 }
 
-// Register registers every known tool with s. Called once at startup from
-// cmd/meshery-mcp-server/main.go.
-func Register(s *mcp.Server) error {
-	for _, t := range allTools() {
-		if err := register(s, t); err != nil {
-			return err
+// notImplementedNote is appended to the description of every tool whose
+// Meshery calls do not exist yet, so the AI knows not to rely on it.
+// Remove it from a tool when that tool is implemented.
+const notImplementedNote = "Not implemented yet: always returns an error."
+
+type toolset struct {
+	name  string
+	tools []toolEntry
+}
+
+// toolEntry pairs a tool's metadata with the call that adds it to a server.
+// The add func hides the handler's In and Out type parameters, so tools with
+// different types fit in one slice.
+type toolEntry struct {
+	tool *mcp.Tool
+	add  func(*mcp.Server)
+}
+
+// newToolEntry returns the toolEntry for tool t handled by h.
+func newToolEntry[In, Out any](t *mcp.Tool, h mcp.ToolHandlerFor[In, Out]) toolEntry {
+	return toolEntry{
+		tool: t,
+		add:  func(s *mcp.Server) { mcp.AddTool(s, t, h) },
+	}
+}
+
+// ValidToolsets returns the supported toolset names in canonical order.
+func ValidToolsets() []string {
+	return []string{
+		"components",
+		"connections",
+		"designs",
+		"environments",
+		"models",
+		"relationships",
+		"clusters",
+	}
+}
+
+// Register adds every tool to s and returns their names, in registration
+// order. The SDK has no way to list a server's tools, so this is how the
+// server learns what it registered.
+func Register(s *mcp.Server, r Registry) ([]string, error) {
+	return RegisterToolsets(s, r, nil)
+}
+
+// RegisterToolsets adds tools belonging to enabled toolsets to s and returns
+// their names in registration order. An empty enabled slice registers every
+// available toolset.
+func RegisterToolsets(s *mcp.Server, r Registry, enabled []string) ([]string, error) {
+	if s == nil {
+		return nil, ErrServerRequired()
+	}
+	if r == nil {
+		return nil, ErrRegistryRequired()
+	}
+
+	var filter map[string]bool
+	if len(enabled) > 0 {
+		known := make(map[string]bool, len(ValidToolsets()))
+		for _, name := range ValidToolsets() {
+			known[name] = true
+		}
+		filter = make(map[string]bool, len(enabled))
+		for _, raw := range enabled {
+			name := strings.ToLower(strings.TrimSpace(raw))
+			if name == "" {
+				continue
+			}
+			if !known[name] {
+				return nil, ErrUnknownToolset(name)
+			}
+			filter[name] = true
 		}
 	}
-	return nil
+
+	var names []string
+	for _, ts := range toolsets(r) {
+		if len(filter) > 0 && !filter[ts.name] {
+			continue
+		}
+		for _, entry := range ts.tools {
+			entry.add(s)
+			names = append(names, entry.tool.Name)
+		}
+	}
+	return names, nil
 }
 
-// register adapts a portable Tool to go-sdk's mcp.AddTool. go-sdk decodes the
-// JSON-RPC arguments into a map[string]any matching the declared InputSchema.
-func register(s *mcp.Server, t Tool) error {
-	mcp.AddTool[map[string]any, any](s, &mcp.Tool{
-		Name:        t.Name,
-		Description: t.Description,
-		InputSchema: t.InputSchema,
-	}, func(ctx context.Context, req *mcp.CallToolRequest, args map[string]any) (*mcp.CallToolResult, any, error) {
-		out, err := t.Handler(ctx, args)
-		if err != nil {
-			return nil, nil, err
-		}
-		result := &mcp.CallToolResult{}
-		if text, ok := out.(string); ok {
-			result.Content = []mcp.Content{&mcp.TextContent{Text: text}}
-		}
-		return result, nil, nil
-	})
-	return nil
+func toolsets(r Registry) []toolset {
+	sets := []toolset{
+		componentToolset(r),
+		connectionToolset(r),
+		designToolset(r),
+		environmentToolset(r),
+		modelToolset(r),
+		relationshipToolset(r),
+	}
+	if cr, ok := r.(ClusterRegistry); ok {
+		sets = append(sets, clusterToolset(cr))
+	}
+	return sets
 }
 
-// allTools returns the canonical list of tools. Initially empty: tools are
-// added as the MVP surface is built (see README "Planned scope").
-func allTools() []Tool {
-	return nil
+func readOnly() *mcp.ToolAnnotations {
+	return &mcp.ToolAnnotations{ReadOnlyHint: true}
 }
