@@ -20,7 +20,7 @@ func TestIntegration_ListDesigns(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to establish a temporary workspace: %v", err)
 	}
-	defer os.RemoveAll(tmpDir)
+	defer func() { _ = os.RemoveAll(tmpDir) }()
 
 	mockAuthPath := filepath.Join(tmpDir, "auth.json")
 	mockAuthData := map[string]string{
@@ -64,7 +64,7 @@ func TestIntegration_ListDesigns(t *testing.T) {
 
 	// 4. Fire the test request
 	req, _ := http.NewRequestWithContext(ctx, "GET", mockServer.URL+"/api/system/meshsync/resources", nil)
-	req.Header.Set("Authorization", "Bearer mock_test_token_12345")
+	req.AddCookie(&http.Cookie{Name: "meshery-token", Value: "mock_test_token_12345"})
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatalf("Failed to reach the mock test server: %v", err)
