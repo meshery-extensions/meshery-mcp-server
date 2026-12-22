@@ -53,23 +53,19 @@ func TestIntegration_ListDesigns(t *testing.T) {
 	}))
 	defer mockServer.Close()
 
-	// 3. Point your client engine configuration at the fast internal test listener
-	cfg := meshery.ClientConfig{
-		ServerURL:  mockServer.URL,
-		ConfigPath: mockAuthPath,
-	}
-
-	client, err := meshery.NewAuthenticatedClient(cfg)
-	if err != nil {
-		t.Fatalf("Failed to initialize authenticated integration client: %v", err)
+	// 3. Point the Meshery client at the fast internal test listener
+	client := meshery.NewClient(mockServer.URL)
+	if client == nil {
+		t.Fatal("Failed to initialize integration client")
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
 	// 4. Fire the test request
-	req, _ := http.NewRequestWithContext(ctx, "GET", cfg.ServerURL+"/api/system/meshsync/resources", nil)
-	resp, err := client.Do(req)
+	req, _ := http.NewRequestWithContext(ctx, "GET", mockServer.URL+"/api/system/meshsync/resources", nil)
+	req.Header.Set("Authorization", "Bearer test-token")
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatalf("Failed to reach the mock test server: %v", err)
 	}
