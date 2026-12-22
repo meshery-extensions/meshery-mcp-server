@@ -64,7 +64,7 @@ func TestIntegration_ListDesigns(t *testing.T) {
 
 	// 4. Fire the test request
 	req, _ := http.NewRequestWithContext(ctx, "GET", mockServer.URL+"/api/system/meshsync/resources", nil)
-	req.AddCookie(&http.Cookie{Name: "meshery-token", Value: "mock_test_token_12345"})
+	req.Header.Set("Cookie", "meshery-token=mock-integration-test-token")
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatalf("Failed to reach the mock test server: %v", err)
