@@ -300,6 +300,13 @@ func Load(configPath string, flags Flags) (*Config, error) {
 	// which HTTP headers and cookies cannot send cleanly, and whitespace-only
 	// values count as unset.
 	cfg.Auth.Token = Secret(strings.TrimSpace(os.Getenv(envMesheryToken)))
+	// Trimmed: a URL pasted into an env file or secret often carries a trailing
+	// newline or spaces, which url.Parse rejects. Whitespace-only counts as
+	// unset, as it does for the token.
+	cfg.Meshery.URL = strings.TrimSpace(cfg.Meshery.URL)
+	if cfg.Meshery.URL == "" {
+		cfg.Meshery.URL = defaultMesheryURL
+	}
 	cfg.Transport.Mode = TransportMode(strings.ToLower(strings.TrimSpace(string(cfg.Transport.Mode))))
 	cfg.Transport.Host = strings.ToLower(strings.TrimSpace(cfg.Transport.Host))
 	if cfg.Transport.Mode == TransportHTTP {
