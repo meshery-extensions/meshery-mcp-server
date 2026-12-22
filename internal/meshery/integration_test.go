@@ -28,7 +28,7 @@ func TestIntegration_ListDesigns(t *testing.T) {
 		"meshery-provider": "None",
 	}
 	authBytes, _ := json.Marshal(mockAuthData)
-	_ = os.WriteFile(mockAuthPath, authBytes, 0644)
+	_ = os.WriteFile(mockAuthPath, authBytes, 0600)
 
 	// 2. Spin up an internal mock server that acts exactly like a healthy Meshery endpoint
 	mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -64,12 +64,12 @@ func TestIntegration_ListDesigns(t *testing.T) {
 
 	// 4. Fire the test request
 	req, _ := http.NewRequestWithContext(ctx, "GET", mockServer.URL+"/api/system/meshsync/resources", nil)
-	req.Header.Set("Authorization", "Bearer test-token")
+	req.Header.Set("Authorization", "Bearer mock_test_token_12345")
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatalf("Failed to reach the mock test server: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	body, _ := io.ReadAll(resp.Body)
 
