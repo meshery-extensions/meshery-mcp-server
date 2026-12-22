@@ -73,6 +73,11 @@ func TestLoad(t *testing.T) {
 			wantURL: "http://[::1]:9081", wantLevel: LogLevelInfo},
 		{name: "valid domain URL", envURL: "https://example.com:443",
 			wantURL: "https://example.com:443", wantLevel: LogLevelInfo},
+		{name: "URL whitespace from env is trimmed", envURL: " \thttps://env.example:9081\r\n",
+			wantURL: "https://env.example:9081", wantLevel: LogLevelInfo},
+		{name: "URL whitespace from file is trimmed", fileYAML: "meshery:\n  url: \"  https://file.example:9081 \"\n",
+			wantURL: "https://file.example:9081", wantLevel: LogLevelInfo},
+		{name: "whitespace-only URL", envURL: " \n", wantErr: "Invalid Meshery server URL"},
 		{name: "invalid log level", envLevel: "verbose", wantErr: "Invalid log level"},
 		{name: "missing file", path: filepath.Join(t.TempDir(), "nope.yaml"), wantErr: "Unable to read the config file"},
 
