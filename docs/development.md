@@ -73,7 +73,7 @@ workflow runs GoReleaser, which:
 3. Generates a CycloneDX SBOM
 4. Computes `checksums.txt`
 5. Signs artifacts with Cosign (keyless, via GitHub OIDC)
-6. Builds and publishes a multi-arch Docker image to
+6. Builds and publishes a linux/amd64 Docker image to
    `ghcr.io/meshery-extensions/meshery-mcp-server`
 7. Attaches artifacts to the existing GitHub Release draft created by
    Release Drafter
