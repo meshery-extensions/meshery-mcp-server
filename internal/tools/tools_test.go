@@ -431,6 +431,10 @@ func TestTools_RegistryErrorHasCode(t *testing.T) {
 			_, _, err := (&clusterHandler{registry: r}).getClusterNodes(ctx, nil, ClusterIDIn{ID: "k1"})
 			return err
 		}},
+		"list_performance_profiles": {ErrListPerformanceProfilesCode, func() error {
+			_, _, err := (&performanceHandler{registry: r}).listPerformanceProfiles(ctx, nil, ListPerformanceProfilesIn{})
+			return err
+		}},
 	}
 
 	names, err := Register(newServer(), r)

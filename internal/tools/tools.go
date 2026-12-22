@@ -63,6 +63,7 @@ func ValidToolsets() []string {
 		"designs",
 		"environments",
 		"models",
+		"performance",
 		"relationships",
 		"clusters",
 	}
