@@ -87,4 +87,7 @@ docker-run: docker-build
 		--add-host=host.docker.internal:host-gateway \
 		-e MESHERY_SERVER_URL=$(DOCKER_MESHERY_SERVER_URL) \
 		-e MESHERY_API_TOKEN \
+		-e MESHERY_MCP_TOOLSETS \
+		-e LOG_LEVEL \
+		-e LOG_FORMAT \
 		$(DOCKER_IMAGE):$(GIT_VERSION) $(ARGS)
