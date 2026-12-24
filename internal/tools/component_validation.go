@@ -140,8 +140,9 @@ func appendConfigurationErrors(err *jsonschema.ValidationError, printer *message
 }
 
 // containsRefCycle reports whether validation stopped at a reference cycle.
-// hasRefCycle finds cycles through $ref beforehand; this catches those through
-// $recursiveRef and $dynamicRef, whose targets are only known while validating.
+// hasRefCycle follows the static targets of $recursiveRef and $dynamicRef
+// beforehand; this catches cycles through the targets they resolve to while
+// validating.
 func containsRefCycle(err *jsonschema.ValidationError) bool {
 	if err == nil {
 		return false
@@ -199,7 +200,10 @@ func hasRefCycle(root *jsonschema.Schema) bool {
 // sameValueSchemas returns the subschemas of s that apply to the same value
 // as s. Entries may be nil.
 func sameValueSchemas(s *jsonschema.Schema) []*jsonschema.Schema {
-	out := []*jsonschema.Schema{s.Ref, s.Not, s.If, s.Then, s.Else}
+	out := []*jsonschema.Schema{s.Ref, s.RecursiveRef, s.Not, s.If, s.Then, s.Else}
+	if s.DynamicRef != nil {
+		out = append(out, s.DynamicRef.Ref)
+	}
 	out = slices.Concat(out, s.AllOf, s.AnyOf, s.OneOf)
 	out = slices.AppendSeq(out, maps.Values(s.DependentSchemas))
 	for _, dependency := range s.Dependencies {

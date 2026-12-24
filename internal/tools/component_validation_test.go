@@ -68,6 +68,8 @@ func TestValidateComponentConfig_ArgumentsAndErrors(t *testing.T) {
 			"ref cycle under an absent property": `{"properties":{"a":{"not":{"$ref":"#/properties/a"}}}}`,
 			"ref cycle under array items":        `{"properties":{"a":{"items":{"not":{"$ref":"#/properties/a/items"}}}}}`,
 			"recursiveRef cycle":                 `{"$schema":"https://json-schema.org/draft/2019-09/schema","$recursiveRef":"#"}`,
+			"recursiveRef cycle under not":       `{"$schema":"https://json-schema.org/draft/2019-09/schema","not":{"$recursiveRef":"#"}}`,
+			"dynamicRef cycle under not":         `{"$dynamicAnchor":"n","not":{"$dynamicRef":"#n"}}`,
 		}
 		for name, schema := range badSchemas {
 			t.Run(name, func(t *testing.T) {
@@ -470,6 +472,8 @@ func TestValidateComponentConfig_RefsWithoutCycle(t *testing.T) {
 		"recursion through items under anyOf":    `{"required":["name"],"properties":{"children":{"anyOf":[{"items":{"$ref":"#"}},{"type":"null"}]}}}`,
 		"recursion through additionalProperties": `{"type":["object","array","string"],"additionalProperties":{"$ref":"#"}}`,
 		"same definition used twice":             `{"$defs":{"o":{"type":"object"}},"allOf":[{"$ref":"#/$defs/o"},{"$ref":"#/$defs/o"}]}`,
+		"recursiveRef through items":             `{"$schema":"https://json-schema.org/draft/2019-09/schema","$recursiveAnchor":true,"required":["name"],"properties":{"children":{"items":{"$recursiveRef":"#"}}}}`,
+		"dynamicRef through items":               `{"$dynamicAnchor":"n","required":["name"],"properties":{"children":{"items":{"$dynamicRef":"#n"}}}}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			def := podDefinition(t)
