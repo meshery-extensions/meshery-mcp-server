@@ -189,6 +189,17 @@ func (singleDocumentYAML) Decode(data []byte, dst map[string]any) error {
 		return err
 	}
 
+	// A section with every setting commented out is null in YAML. Left in,
+	// it would be reported as an unknown key and could shadow the section's
+	// defaults, so drop it. An unknown empty section is kept and rejected.
+	for key, value := range dst {
+		if value == nil && slices.ContainsFunc(fileKeys, func(k string) bool {
+			return strings.HasPrefix(k, strings.ToLower(key)+".")
+		}) {
+			delete(dst, key)
+		}
+	}
+
 	// Viper's default YAML decoder silently ignores everything after the first document.
 	var extra yaml.Node
 	if err := dec.Decode(&extra); err != nil {
@@ -231,17 +242,9 @@ func Load(configPath string, flags Flags) (*Config, error) {
 		// so any other key came from the file.
 		var unknown []string
 		for _, key := range v.AllKeys() {
-			if slices.Contains(fileKeys, key) {
-				continue
+			if !slices.Contains(fileKeys, key) {
+				unknown = append(unknown, key)
 			}
-			// A section with every setting commented out is null in YAML and
-			// shows up as its bare name. Get then falls through to the
-			// section's defaults, a map; a scalar in the file (transport: http)
-			// or an unknown name has none.
-			if _, empty := v.Get(key).(map[string]any); empty {
-				continue
-			}
-			unknown = append(unknown, key)
 		}
 		if len(unknown) > 0 {
 			slices.Sort(unknown)
