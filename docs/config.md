@@ -80,7 +80,7 @@ cp config_example.yml config.local.yaml
 
 `*.local.yaml`, `/config.yaml` and `*.env` are in `.gitignore`, so files with these names cannot be committed by accident.
 
-If `--config` points to a file that does not exist or is not valid YAML, the server exits with an error rather than silently falling back to the defaults. The same applies if the file contains a secret (`meshery.token`, `auth.token` or `transport.access_key`). It also exits if the file contains a key that is not one of the settings above, such as a misspelled `meshery.ur1`, and the error lists the unknown keys.
+If `--config` points to a file that does not exist or is not valid YAML, the server exits with an error rather than silently falling back to the defaults. The same applies if the file contains a secret (`meshery.token`, `auth.token` or `transport.access_key`). It also exits if the file contains a key that is not one of the settings above, such as a misspelled `meshery.ur1`, and the error lists the unknown keys. A section left empty, with every setting under it commented out, uses the defaults.
 
 ## Handling the token
 

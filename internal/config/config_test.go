@@ -101,6 +101,15 @@ func TestLoad(t *testing.T) {
 			wantErr: "Unknown key in the config file"},
 		{name: "unknown section in file", fileYAML: "server:\n  url: https://file.example:9081\n",
 			wantErr: "Unknown key in the config file"},
+		{name: "known sections with every setting commented out",
+			fileYAML: "meshery:\n  # url: https://file.example:9081\ntransport:\nlog:\n  # level: warn\ntools:\n",
+			wantURL:  defaultMesheryURL, wantLevel: LogLevelInfo},
+		{name: "empty section next to a set one", fileYAML: "meshery:\nlog:\n  level: warn\n",
+			wantURL: defaultMesheryURL, wantLevel: LogLevelWarn},
+		{name: "empty unknown section in file", fileYAML: "server:\n",
+			wantErr: "Unknown key in the config file"},
+		{name: "scalar in place of a section", fileYAML: "transport: http\n",
+			wantErr: "Unknown key in the config file"},
 		{name: "every documented key in file", fileYAML: "meshery:\n  url: https://file.example:9081\n" +
 			"transport:\n  mode: stdio\n  host: 127.0.0.1\n  port: 8080\nlog:\n  level: warn\n  format: json\n" +
 			"tools:\n  toolsets: [models]\n",

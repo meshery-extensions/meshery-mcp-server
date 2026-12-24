@@ -231,9 +231,17 @@ func Load(configPath string, flags Flags) (*Config, error) {
 		// so any other key came from the file.
 		var unknown []string
 		for _, key := range v.AllKeys() {
-			if !slices.Contains(fileKeys, key) {
-				unknown = append(unknown, key)
+			if slices.Contains(fileKeys, key) {
+				continue
 			}
+			// A section with every setting commented out is null in YAML and
+			// shows up as its bare name. Get then falls through to the
+			// section's defaults, a map; a scalar in the file (transport: http)
+			// or an unknown name has none.
+			if _, empty := v.Get(key).(map[string]any); empty {
+				continue
+			}
+			unknown = append(unknown, key)
 		}
 		if len(unknown) > 0 {
 			slices.Sort(unknown)
