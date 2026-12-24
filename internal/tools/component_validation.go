@@ -79,7 +79,7 @@ func (h *componentHandler) validateComponentConfig(ctx context.Context, _ *mcp.C
 	if err != nil {
 		return nil, ValidateComponentConfigOut{}, ErrComponentSchema(in.ID)
 	}
-	if hasRefCycle(schema) {
+	if hasUnsafeRef(schema) {
 		return nil, ValidateComponentConfigOut{}, ErrComponentSchema(in.ID)
 	}
 	if err := ctx.Err(); err != nil {
@@ -140,9 +140,7 @@ func appendConfigurationErrors(err *jsonschema.ValidationError, printer *message
 }
 
 // containsRefCycle reports whether validation stopped at a reference cycle.
-// hasRefCycle follows the static targets of $recursiveRef and $dynamicRef
-// beforehand; this catches cycles through the targets they resolve to while
-// validating.
+// hasUnsafeRef should reject those schemas first; this is a second check.
 func containsRefCycle(err *jsonschema.ValidationError) bool {
 	if err == nil {
 		return false
@@ -158,11 +156,15 @@ func containsRefCycle(err *jsonschema.ValidationError) bool {
 	return false
 }
 
-// hasRefCycle reports whether validating against root could return to a schema
+// hasUnsafeRef reports whether validating against root could return to a schema
 // without moving into the configuration, so that it would never finish. The
 // validator detects this too, but not, if, anyOf and oneOf can discard its
 // error and report the configuration as valid.
-func hasRefCycle(root *jsonschema.Schema) bool {
+//
+// It also reports any $recursiveRef or $dynamicRef. Their targets depend on the
+// schemas entered before them, so a cycle cannot be ruled out from the schema
+// alone.
+func hasUnsafeRef(root *jsonschema.Schema) bool {
 	const (
 		onPath = iota + 1
 		done
@@ -175,7 +177,7 @@ func hasRefCycle(root *jsonschema.Schema) bool {
 		if s == nil || state[s] == done {
 			return false
 		}
-		if state[s] == onPath {
+		if state[s] == onPath || s.RecursiveRef != nil || s.DynamicRef != nil {
 			return true
 		}
 		state[s] = onPath
@@ -198,12 +200,9 @@ func hasRefCycle(root *jsonschema.Schema) bool {
 }
 
 // sameValueSchemas returns the subschemas of s that apply to the same value
-// as s. Entries may be nil.
+// as s, except through $recursiveRef and $dynamicRef. Entries may be nil.
 func sameValueSchemas(s *jsonschema.Schema) []*jsonschema.Schema {
-	out := []*jsonschema.Schema{s.Ref, s.RecursiveRef, s.Not, s.If, s.Then, s.Else}
-	if s.DynamicRef != nil {
-		out = append(out, s.DynamicRef.Ref)
-	}
+	out := []*jsonschema.Schema{s.Ref, s.Not, s.If, s.Then, s.Else}
 	out = slices.Concat(out, s.AllOf, s.AnyOf, s.OneOf)
 	out = slices.AppendSeq(out, maps.Values(s.DependentSchemas))
 	for _, dependency := range s.Dependencies {
