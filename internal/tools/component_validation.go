@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -78,6 +79,9 @@ func (h *componentHandler) validateComponentConfig(ctx context.Context, _ *mcp.C
 	if err != nil {
 		return nil, ValidateComponentConfigOut{}, ErrComponentSchema(in.ID)
 	}
+	if hasRefCycle(schema) {
+		return nil, ValidateComponentConfigOut{}, ErrComponentSchema(in.ID)
+	}
 	if err := ctx.Err(); err != nil {
 		return nil, ValidateComponentConfigOut{}, err
 	}
@@ -135,6 +139,9 @@ func appendConfigurationErrors(err *jsonschema.ValidationError, printer *message
 	*out = append(*out, ConfigurationError{path, err.ErrorKind.LocalizedString(printer)})
 }
 
+// containsRefCycle reports whether validation stopped at a reference cycle.
+// hasRefCycle finds cycles through $ref beforehand; this catches those through
+// $recursiveRef and $dynamicRef, whose targets are only known while validating.
 func containsRefCycle(err *jsonschema.ValidationError) bool {
 	if err == nil {
 		return false
@@ -148,4 +155,79 @@ func containsRefCycle(err *jsonschema.ValidationError) bool {
 		}
 	}
 	return false
+}
+
+// hasRefCycle reports whether validating against root could return to a schema
+// without moving into the configuration, so that it would never finish. The
+// validator detects this too, but not, if, anyOf and oneOf can discard its
+// error and report the configuration as valid.
+func hasRefCycle(root *jsonschema.Schema) bool {
+	const (
+		onPath = iota + 1
+		done
+	)
+	state := map[*jsonschema.Schema]int{}
+	pending := []*jsonschema.Schema{root}
+
+	var visit func(*jsonschema.Schema) bool
+	visit = func(s *jsonschema.Schema) bool {
+		if s == nil || state[s] == done {
+			return false
+		}
+		if state[s] == onPath {
+			return true
+		}
+		state[s] = onPath
+		if slices.ContainsFunc(sameValueSchemas(s), visit) {
+			return true
+		}
+		state[s] = done
+		// These start a new path: recursion through them ends with the data.
+		pending = append(pending, childValueSchemas(s)...)
+		return false
+	}
+	for len(pending) > 0 {
+		next := pending[0]
+		pending = pending[1:]
+		if visit(next) {
+			return true
+		}
+	}
+	return false
+}
+
+// sameValueSchemas returns the subschemas of s that apply to the same value
+// as s. Entries may be nil.
+func sameValueSchemas(s *jsonschema.Schema) []*jsonschema.Schema {
+	out := []*jsonschema.Schema{s.Ref, s.Not, s.If, s.Then, s.Else}
+	out = slices.Concat(out, s.AllOf, s.AnyOf, s.OneOf)
+	out = slices.AppendSeq(out, maps.Values(s.DependentSchemas))
+	for _, dependency := range s.Dependencies {
+		out = appendSchemas(out, dependency)
+	}
+	return out
+}
+
+// childValueSchemas returns the subschemas of s that apply to property names,
+// property values or array items of the value s applies to. Entries may be nil.
+func childValueSchemas(s *jsonschema.Schema) []*jsonschema.Schema {
+	out := []*jsonschema.Schema{s.PropertyNames, s.UnevaluatedProperties, s.Contains, s.Items2020, s.UnevaluatedItems}
+	out = slices.Concat(out, s.PrefixItems)
+	out = slices.AppendSeq(out, maps.Values(s.Properties))
+	out = slices.AppendSeq(out, maps.Values(s.PatternProperties))
+	return appendSchemas(out, s.AdditionalProperties, s.Items, s.AdditionalItems)
+}
+
+// appendSchemas appends the schemas held by keywords that can also hold
+// something else, such as a boolean or a list of property names.
+func appendSchemas(out []*jsonschema.Schema, keywords ...any) []*jsonschema.Schema {
+	for _, keyword := range keywords {
+		switch value := keyword.(type) {
+		case *jsonschema.Schema:
+			out = append(out, value)
+		case []*jsonschema.Schema:
+			out = append(out, value...)
+		}
+	}
+	return out
 }

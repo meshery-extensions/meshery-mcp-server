@@ -49,16 +49,25 @@ func TestValidateComponentConfig_ArgumentsAndErrors(t *testing.T) {
 
 	t.Run("rejects empty, invalid, cyclic, and external-ref schemas", func(t *testing.T) {
 		badSchemas := map[string]string{
-			"empty":                   "",
-			"whitespace":              "  \n ",
-			"invalid JSON":            "{not json",
-			"trailing text":           `{"type":"object"} trailing`,
-			"non-schema":              `{"type":123}`,
-			"file ref":                `{"$ref":"file:///etc/passwd"}`,
-			"http ref":                `{"$ref":"https://example.com/schema.json"}`,
-			"direct ref cycle":        `{"$ref":"#"}`,
-			"mutual ref cycle":        `{"$defs":{"a":{"$ref":"#/$defs/b"},"b":{"$ref":"#/$defs/a"}},"$ref":"#/$defs/a"}`,
-			"nested branch ref cycle": `{"anyOf":[{"$ref":"#"}]}`,
+			"empty":                              "",
+			"whitespace":                         "  \n ",
+			"invalid JSON":                       "{not json",
+			"trailing text":                      `{"type":"object"} trailing`,
+			"non-schema":                         `{"type":123}`,
+			"file ref":                           `{"$ref":"file:///etc/passwd"}`,
+			"http ref":                           `{"$ref":"https://example.com/schema.json"}`,
+			"direct ref cycle":                   `{"$ref":"#"}`,
+			"mutual ref cycle":                   `{"$defs":{"a":{"$ref":"#/$defs/b"},"b":{"$ref":"#/$defs/a"}},"$ref":"#/$defs/a"}`,
+			"nested branch ref cycle":            `{"anyOf":[{"$ref":"#"}]}`,
+			"ref cycle under not":                `{"not":{"$ref":"#"}}`,
+			"ref cycle in a matching anyOf":      `{"anyOf":[{"$ref":"#"},{}]}`,
+			"ref cycle in a matching oneOf":      `{"oneOf":[{"$ref":"#"},{}]}`,
+			"ref cycle under if":                 `{"if":{"$ref":"#"},"then":{}}`,
+			"ref cycle in dependentSchemas":      `{"dependentSchemas":{"a":{"$ref":"#"}}}`,
+			"ref cycle in dependencies":          `{"$schema":"http://json-schema.org/draft-07/schema#","dependencies":{"a":{"$ref":"#"}}}`,
+			"ref cycle under an absent property": `{"properties":{"a":{"not":{"$ref":"#/properties/a"}}}}`,
+			"ref cycle under array items":        `{"properties":{"a":{"items":{"not":{"$ref":"#/properties/a/items"}}}}}`,
+			"recursiveRef cycle":                 `{"$schema":"https://json-schema.org/draft/2019-09/schema","$recursiveRef":"#"}`,
 		}
 		for name, schema := range badSchemas {
 			t.Run(name, func(t *testing.T) {
@@ -449,4 +458,31 @@ func TestValidateComponentConfig_RealSchema(t *testing.T) {
 			t.Errorf("out = %+v, want single missing-required error at /spec/ports/0/port", out)
 		}
 	})
+}
+
+func TestValidateComponentConfig_RefsWithoutCycle(t *testing.T) {
+	config := map[string]any{
+		"name":     "root",
+		"children": []any{map[string]any{"name": "leaf"}},
+	}
+	for name, schema := range map[string]string{
+		"recursion through items":                `{"required":["name"],"properties":{"children":{"items":{"$ref":"#"}}}}`,
+		"recursion through items under anyOf":    `{"required":["name"],"properties":{"children":{"anyOf":[{"items":{"$ref":"#"}},{"type":"null"}]}}}`,
+		"recursion through additionalProperties": `{"type":["object","array","string"],"additionalProperties":{"$ref":"#"}}`,
+		"same definition used twice":             `{"$defs":{"o":{"type":"object"}},"allOf":[{"$ref":"#/$defs/o"},{"$ref":"#/$defs/o"}]}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			def := podDefinition(t)
+			def.Component.Schema = schema
+			h := &componentHandler{registry: &fakeRegistry{component: def}}
+
+			_, out, err := h.validateComponentConfig(context.Background(), nil, ValidateComponentConfigIn{ID: componentID, Configuration: config})
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if !out.Valid {
+				t.Errorf("out = %+v, want valid=true", out)
+			}
+		})
+	}
 }
