@@ -320,6 +320,9 @@ func Load(configPath string, flags Flags) (*Config, error) {
 	}
 	cfg.Transport.Mode = TransportMode(strings.ToLower(strings.TrimSpace(string(cfg.Transport.Mode))))
 	cfg.Transport.Host = strings.ToLower(strings.TrimSpace(cfg.Transport.Host))
+	if strings.HasPrefix(cfg.Transport.Host, "[") && strings.HasSuffix(cfg.Transport.Host, "]") {
+		cfg.Transport.Host = cfg.Transport.Host[1 : len(cfg.Transport.Host)-1]
+	}
 	if cfg.Transport.Mode == TransportHTTP {
 		// Trimmed: a key from a file or secret often ends in a newline,
 		// which no Authorization header can carry.
@@ -342,6 +345,9 @@ func Load(configPath string, flags Flags) (*Config, error) {
 func isLoopback(host string) bool {
 	if host == "localhost" {
 		return true
+	}
+	if strings.HasPrefix(host, "[") && strings.HasSuffix(host, "]") {
+		host = host[1 : len(host)-1]
 	}
 	ip := net.ParseIP(host)
 	return ip != nil && ip.IsLoopback()
