@@ -3,22 +3,22 @@ package meshery
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"path"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 const (
 	requestTimeout = 30 * time.Second
-	// maxErrorBody is how much of an error reply is read, and maxErrorText how
-	// much of it is shown to the AI.
-	maxErrorBody = 64 << 10
-	maxErrorText = 512
 	// tokenCookie is where Meshery Server reads the provider token.
 	tokenCookie = "token"
 )
@@ -45,7 +45,8 @@ func NewClient(baseURL string) *Client {
 }
 
 // getJSON sends a GET request to endpoint, relative to the Meshery URL, and
-// decodes the reply into out.
+// decodes the reply into out. Its errors never quote the reply, because a reply
+// could repeat the token.
 func (c *Client) getJSON(ctx context.Context, endpoint string, query url.Values, out any) error {
 	u, err := url.Parse(c.baseURL)
 	if err != nil {
@@ -66,7 +67,7 @@ func (c *Client) getJSON(ctx context.Context, endpoint string, query url.Values,
 
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return err
+		return requestError(err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 
@@ -74,13 +75,12 @@ func (c *Client) getJSON(ctx context.Context, endpoint string, query url.Values,
 	case resp.StatusCode == http.StatusUnauthorized, isLoginRedirect(resp):
 		return fmt.Errorf("meshery asks for a login (HTTP %d): check MESHERY_API_TOKEN", resp.StatusCode)
 	case isRedirect(resp):
-		return fmt.Errorf("meshery redirects to %s (HTTP %d): check MESHERY_SERVER_URL", redirectTarget(resp), resp.StatusCode)
+		return fmt.Errorf("meshery redirects to %s (HTTP %d): check MESHERY_SERVER_URL", redirectTarget(resp, token), resp.StatusCode)
 	case resp.StatusCode != http.StatusOK:
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorBody))
-		return fmt.Errorf("meshery returned HTTP %d: %s", resp.StatusCode, errorText(string(body), token))
+		return fmt.Errorf("meshery returned HTTP %d %s", resp.StatusCode, http.StatusText(resp.StatusCode))
 	}
 	if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
-		return fmt.Errorf("meshery returned an invalid reply: %w", err)
+		return errors.New("meshery returned an invalid reply")
 	}
 	return nil
 }
@@ -105,25 +105,54 @@ func isLoginRedirect(resp *http.Response) bool {
 
 // redirectTarget returns where resp leads, without the parts of the URL that
 // can hold a credential.
-func redirectTarget(resp *http.Response) string {
+func redirectTarget(resp *http.Response, token string) string {
 	u, err := resp.Location()
 	if err != nil {
 		return "an unknown address"
 	}
-	return (&url.URL{Scheme: u.Scheme, Host: u.Host, Path: u.Path}).String()
+	target := (&url.URL{Scheme: u.Scheme, Host: u.Host, Path: u.Path}).String()
+	if mayContain(target, token) {
+		return "an address that is not shown because it may contain the token"
+	}
+	return target
 }
 
-// errorText prepares an error reply for the caller. The reply could repeat the
-// token, which must never be shown.
-func errorText(body, token string) string {
-	if token != "" {
-		body = strings.ReplaceAll(body, token, "[REDACTED]")
+// mayContain reports whether s holds token, also when s is percent-encoded once
+// or more. It is true for text that cannot be checked.
+func mayContain(s, token string) bool {
+	if token == "" {
+		return false
 	}
-	body = strings.TrimSpace(body)
-	if len(body) > maxErrorText {
-		body = body[:maxErrorText]
+	for {
+		if strings.Contains(s, token) || !utf8.ValidString(s) {
+			return true
+		}
+		decoded, err := url.PathUnescape(s)
+		if err != nil {
+			return true
+		}
+		if decoded == s {
+			return false
+		}
+		s = decoded
 	}
-	return strings.ToValidUTF8(body, "")
+}
+
+// requestError returns err if it describes the connection. Any other error is
+// about a malformed reply and can quote it.
+func requestError(err error) error {
+	cause := err
+	var urlErr *url.Error
+	if errors.As(err, &urlErr) {
+		cause = urlErr.Err
+	}
+	var netErr net.Error
+	var certErr *tls.CertificateVerificationError
+	if errors.As(cause, &netErr) || errors.As(cause, &certErr) ||
+		errors.Is(cause, context.Canceled) || errors.Is(cause, io.EOF) || errors.Is(cause, http.ErrSchemeMismatch) {
+		return err
+	}
+	return errors.New("meshery sent a malformed reply")
 }
 
 type tokenKey struct{}

@@ -70,7 +70,7 @@ func TestListModels_Errors(t *testing.T) {
 		}, "asks for a login"},
 		{"server error", func(w http.ResponseWriter, _ *http.Request) {
 			http.Error(w, "database is locked", http.StatusInternalServerError)
-		}, "HTTP 500: database is locked"},
+		}, "HTTP 500 Internal Server Error"},
 		{"not JSON", func(w http.ResponseWriter, _ *http.Request) {
 			_, _ = w.Write([]byte("<html>"))
 		}, "invalid reply"},
@@ -86,19 +86,52 @@ func TestListModels_Errors(t *testing.T) {
 }
 
 func TestListModels_ErrorHidesToken(t *testing.T) {
-	// The token starts before the end of the shown text and ends after it.
-	m := testModels(t, func(w http.ResponseWriter, r *http.Request) {
-		c, _ := r.Cookie("token")
-		http.Error(w, "bad token "+c.Value+strings.Repeat(".", maxErrorText-30)+c.Value, http.StatusInternalServerError)
-	})
-	_, err := m.ListModels(WithToken(context.Background(), "secret-token"), "", 1, 25)
-	if err == nil || !strings.Contains(err.Error(), "bad token [REDACTED].") {
-		t.Fatalf("err = %v, want the token redacted", err)
+	const token = "secret-token"
+	location := func(target string) http.HandlerFunc {
+		return func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Location", target)
+			w.WriteHeader(http.StatusFound)
+		}
 	}
-	if strings.Contains(err.Error(), "secret") {
-		t.Errorf("err shows part of the token: %v", err)
+	reply := func(status int, body string) http.HandlerFunc {
+		return func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(status)
+			_, _ = w.Write([]byte(body))
+		}
 	}
-	if len(err.Error()) > maxErrorText+50 {
-		t.Errorf("err has %d characters", len(err.Error()))
+	tests := []struct {
+		name    string
+		handler http.HandlerFunc
+		want    string
+	}{
+		{"redirect path", location("/moved/secret-token/"), "not shown"},
+		{"encoded redirect path", location("/moved/secret%2Dtoken/"), "not shown"},
+		{"twice encoded redirect path", location("/moved/secret%252Dtoken/"), "not shown"},
+		{"redirect host", location("https://secret-token.example.com/moved"), "not shown"},
+		{"malformed redirect", location("https://example.com/%zz?token=secret-token"), "malformed reply"},
+		{"plain body", reply(http.StatusInternalServerError, "bad token secret-token"), "HTTP 500"},
+		{"JSON-escaped body", reply(http.StatusInternalServerError, `{"error":"bad token secret\u002dtoken"}`), "HTTP 500"},
+		{"truncated body", reply(http.StatusInternalServerError, strings.Repeat(" ", 64<<10-6)+token), "HTTP 500"},
+		{"invalid reply", reply(http.StatusOK, `{"models":[{"id":"secret-token"}]}`), "invalid reply"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := testModels(t, tt.handler).ListModels(WithToken(context.Background(), token), "", 1, 25)
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("err = %v, want it to contain %q", err, tt.want)
+			}
+			if strings.Contains(err.Error(), "secret") {
+				t.Errorf("err shows part of the token: %v", err)
+			}
+		})
+	}
+}
+
+func TestListModels_ConnectionError(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	srv.Close()
+	m := &Models{client: NewClient(srv.URL)}
+	if _, err := m.ListModels(context.Background(), "", 1, 25); err == nil || !strings.Contains(err.Error(), "refused") {
+		t.Errorf("err = %v, want the connection error", err)
 	}
 }
