@@ -56,6 +56,15 @@ func TestListModels_Errors(t *testing.T) {
 		{"login redirect", func(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, "/provider", http.StatusFound)
 		}, "asks for a login"},
+		{"provider login redirect", func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, "https://cloud.example.com/login?ref=x", http.StatusFound)
+		}, "asks for a login"},
+		{"other redirect", func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, "https://user:pw@meshery.example.com/api/registry/models?token=x", http.StatusMovedPermanently)
+		}, "redirects to https://meshery.example.com/api/registry/models (HTTP 301): check MESHERY_SERVER_URL"},
+		{"redirect without a target", func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusFound)
+		}, "redirects to an unknown address"},
 		{"unauthorized", func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusUnauthorized)
 		}, "asks for a login"},
@@ -73,5 +82,23 @@ func TestListModels_Errors(t *testing.T) {
 				t.Errorf("err = %v, want it to contain %q", err, tt.want)
 			}
 		})
+	}
+}
+
+func TestListModels_ErrorHidesToken(t *testing.T) {
+	// The token starts before the end of the shown text and ends after it.
+	m := testModels(t, func(w http.ResponseWriter, r *http.Request) {
+		c, _ := r.Cookie("token")
+		http.Error(w, "bad token "+c.Value+strings.Repeat(".", maxErrorText-30)+c.Value, http.StatusInternalServerError)
+	})
+	_, err := m.ListModels(WithToken(context.Background(), "secret-token"), "", 1, 25)
+	if err == nil || !strings.Contains(err.Error(), "bad token [REDACTED].") {
+		t.Fatalf("err = %v, want the token redacted", err)
+	}
+	if strings.Contains(err.Error(), "secret") {
+		t.Errorf("err shows part of the token: %v", err)
+	}
+	if len(err.Error()) > maxErrorText+50 {
+		t.Errorf("err has %d characters", len(err.Error()))
 	}
 }
