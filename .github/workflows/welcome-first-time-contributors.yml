@@ -64,7 +64,7 @@ jobs:
 
             A few things that will help your PR get merged smoothly:
 
-            - ✅ **DCO sign-off** — make sure every commit is signed off (`git commit -s`) as required by the [Developer Certificate of Origin](https://docs.meshery.io/project/contributing/contributing-github#signing-off-on-commits-developer-certificate-of-origin).
+            - ✅ **DCO sign-off** — make sure every commit is signed off (`git commit -s`) as required by the [Developer Certificate of Origin](https://docs.meshery.io/project/contributing/).
             - 🧪 **Tests** — if your change affects an MCP tool, resource, or prompt, please include or update tests (`go test ./...`).
             - 📝 **Description** — a clear PR description, with example MCP requests/responses where relevant, helps reviewers understand your intent quickly.
 

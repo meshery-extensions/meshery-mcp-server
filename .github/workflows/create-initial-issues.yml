@@ -101,7 +101,7 @@ jobs:
             ---
 
             ### Contributor [Guides](https://docs.meshery.io/project/contributing) and [Handbook](https://layer5.io/community/handbook)
-            - 📚 [MCP Specification](https://spec.modelcontextprotocol.io)
+            - 📚 [MCP Specification](https://modelcontextprotocol.io/specification/latest)
             - 🙋 Questions: [Discussion Forum](https://meshery.io/community#community-forums) and [Community Slack](https://slack.meshery.io)
 
       - name: "Issue 3: Meshery API Client Integration"
@@ -430,7 +430,7 @@ jobs:
             ---
 
             ### Contributor [Guides](https://docs.meshery.io/project/contributing) and [Handbook](https://layer5.io/community/handbook)
-            - 📚 [MCP Prompts Specification](https://spec.modelcontextprotocol.io/specification/server/prompts/)
+            - 📚 [MCP Prompts Specification](https://modelcontextprotocol.io/specification/latest/server/prompts)
             - 🙋 Questions: [Discussion Forum](https://meshery.io/community#community-forums) and [Community Slack](https://slack.meshery.io)
 
       - name: "Issue 10: Authentication and Multi-Instance Configuration"
