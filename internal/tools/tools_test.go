@@ -228,6 +228,7 @@ func TestTools_List(t *testing.T) {
 		"get_model":                 {"id"},
 		"list_relationships":        nil,
 	}
+	implemented := []string{"list_models", "get_model"}
 	var want []string
 	for name := range wantRequired {
 		want = append(want, name)
@@ -250,8 +251,9 @@ func TestTools_List(t *testing.T) {
 				if tool.Annotations == nil || !tool.Annotations.ReadOnlyHint {
 					t.Errorf("%s: want ReadOnlyHint true", tool.Name)
 				}
-				if !strings.Contains(tool.Description, notImplementedNote) {
-					t.Errorf("%s: description does not say the tool is not implemented", tool.Name)
+				placeholder := strings.Contains(tool.Description, notImplementedNote)
+				if placeholder == slices.Contains(implemented, tool.Name) {
+					t.Errorf("%s: description says not implemented = %t", tool.Name, placeholder)
 				}
 
 				required := requiredFields(t, tool.InputSchema)
