@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	componentv1beta3 "github.com/meshery/schemas/models/v1beta3/component"
-	modelv1beta1 "github.com/meshery/schemas/models/v1beta1/model"
+	componentv1beta3    "github.com/meshery/schemas/models/v1beta3/component"
+	modelv1beta1        "github.com/meshery/schemas/models/v1beta1/model"
 	relationshipv1alpha3 "github.com/meshery/schemas/models/v1alpha3/relationship"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -91,7 +91,7 @@ func (stubRegistry) GetClusterNodes(context.Context, string) ([]string, error) {
 func toolDocumented(t *testing.T, name string) bool {
 	t.Helper()
 	path := filepath.Join("..", "docs", "tools-reference.md")
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) //nolint:gosec // G304: path is a constant relative path to docs/tools-reference.md
 	if err != nil {
 		t.Fatalf("reading %s: %v", path, err)
 	}
