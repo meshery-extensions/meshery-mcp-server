@@ -33,11 +33,11 @@ platform from the [Releases page](https://github.com/meshery-extensions/meshery-
 
 Each release includes:
 
-- `linux_amd64.tar.gz`
-- `linux_arm64.tar.gz`
-- `darwin_amd64.tar.gz`
-- `darwin_arm64.tar.gz`
-- `windows_amd64.zip`
+- `meshery-mcp-server_<version>_Linux_x86_64.tar.gz`
+- `meshery-mcp-server_<version>_Linux_arm64.tar.gz`
+- `meshery-mcp-server_<version>_Darwin_x86_64.tar.gz`
+- `meshery-mcp-server_<version>_Darwin_arm64.tar.gz`
+- `meshery-mcp-server_<version>_Windows_x86_64.zip`
 
 Verify the checksums against `checksums.txt`, and verify the signature with
 Cosign if available:
@@ -49,7 +49,7 @@ sha256sum -c checksums.txt
 # Verify signature (requires cosign)
 cosign verify \
   ghcr.io/meshery-extensions/meshery-mcp-server@<digest> \
-  --certificate-identity=ghcr.io/meshery-extensions/meshery-mcp-server \
+  --certificate-identity-regexp='^https://github.com/meshery-extensions/meshery-mcp-server/.github/workflows/release.yml@refs/tags/v.*$' \
   --certificate-issuer=https://token.actions.githubusercontent.com
 ```
 
@@ -68,26 +68,27 @@ Run the image over stdio:
 ```sh
 docker run -i --rm \
   --add-host=host.docker.internal:host-gateway \
-  -e MESHERY_SERVER_URL=http://localhost:9081 \
+  -e MESHERY_SERVER_URL=http://host.docker.internal:9081 \
   -e MESHERY_API_TOKEN \
   ghcr.io/meshery-extensions/meshery-mcp-server:v0.1.0
 ```
 
 The image runs as a non-root user (UID 65532) and is built from
-[`Dockerfile`](../Dockerfile) using `CGO_ENABLED=0` for a static, minimal
+[`Dockerfile.release`](../Dockerfile.release) around the GoReleaser-built
+`CGO_ENABLED=0` binary, for a static, minimal
 runtime image.
 
 ## Verify the installation
 
-Run the binary to confirm it starts correctly:
+Run the binary with `--version` to confirm it starts correctly:
 
 ```sh
-meshery-mcp-server
-# time="..." level=info msg="starting meshery-mcp-server version=v0.1.0 ..." app=meshery-mcp-server
+meshery-mcp-server --version
+# meshery-mcp-server v0.1.0 (commit <sha>)
 ```
 
-The `--version` flag is not implemented as a standalone flag; the version is
-emitted in the startup log line via build-time `-ldflags`.
+Without arguments the binary serves MCP over stdio and waits for a client;
+it does not exit on its own.
 
 ## Next steps
 

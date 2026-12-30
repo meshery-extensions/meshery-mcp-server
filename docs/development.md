@@ -59,20 +59,21 @@ Every pull request runs three CI jobs (`.github/workflows/build-and-test.yml`):
    -covermode=atomic ./...`.
 3. **Test Docker Image Build** — `make docker-run < /dev/null`
 
-The test job runs on Go 1.27 (add versions to the matrix in `build-and-test.yml` once `go.mod` allows them).
+CI uses the Go version declared in `go.mod` (`go-version-file: go.mod`).
 
 ## Release process
 
-Releases are cut by pushing a version tag (`v0.1.0`, `v0.1.1`, etc.) to
-`main`. The [`.github/workflows/release.yml`](../.github/workflows/release.yml)
+Releases are cut by pushing a version tag (`v0.1.0`, `v0.1.1`, etc.)
+pointing at a commit on `master`. The [`.github/workflows/release.yml`](../.github/workflows/release.yml)
 workflow runs GoReleaser, which:
 
 1. Builds binaries for `linux/amd64`, `linux/arm64`,
    `darwin/amd64`, `darwin/arm64`, `windows/amd64`
 2. Creates `tar.gz` archives (`.zip` for Windows)
-3. Generates a CycloneDX SBOM
+3. Generates an SBOM for each archive (via `syft`)
 4. Computes `checksums.txt`
-5. Signs artifacts with Cosign (keyless, via GitHub OIDC)
+5. Signs the Docker image with Cosign (keyless, via GitHub OIDC); release
+   archives are covered by `checksums.txt` but are not individually signed
 6. Builds and publishes a linux/amd64 Docker image to
    `ghcr.io/meshery-extensions/meshery-mcp-server`
 7. Attaches artifacts to the existing GitHub Release draft created by
@@ -80,7 +81,7 @@ workflow runs GoReleaser, which:
 
 ### Cutting a release
 
-1. On `main`, create and push a version tag:
+1. On `master`, create and push a version tag:
 
    ```sh
    git tag v0.1.0
@@ -90,8 +91,8 @@ workflow runs GoReleaser, which:
 2. The release workflow runs automatically and publishes the release.
 3. Verify the release at [GitHub Releases](https://github.com/meshery-extensions/meshery-mcp-server/releases).
 
-Do not create tags on feature branches; only push tags to `main` from a clean,
-merged state.
+Do not create tags on feature branches; only tag a clean, merged state
+on `master`.
 
 ## Contributing
 
