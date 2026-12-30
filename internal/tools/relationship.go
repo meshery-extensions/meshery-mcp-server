@@ -63,7 +63,7 @@ func relationshipSummary(r relationshipv1alpha3.RelationshipDefinition) Relation
 var listRelationshipsTool = &mcp.Tool{
 	Name:        "list_relationships",
 	Title:       "List relationships",
-	Description: "List the relationships components can have, such as hierarchical or edge relationships. " + notImplementedNote,
+	Description: "List the relationships components can have, such as hierarchical or edge relationships.",
 	Annotations: readOnly(),
 }
 
