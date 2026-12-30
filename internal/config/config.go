@@ -189,6 +189,17 @@ func (singleDocumentYAML) Decode(data []byte, dst map[string]any) error {
 		return err
 	}
 
+	// A section with every setting commented out is null in YAML. Left in,
+	// it would be reported as an unknown key and could shadow the section's
+	// defaults, so drop it. An unknown empty section is kept and rejected.
+	for key, value := range dst {
+		if value == nil && slices.ContainsFunc(fileKeys, func(k string) bool {
+			return strings.HasPrefix(k, strings.ToLower(key)+".")
+		}) {
+			delete(dst, key)
+		}
+	}
+
 	// Viper's default YAML decoder silently ignores everything after the first document.
 	var extra yaml.Node
 	if err := dec.Decode(&extra); err != nil {
@@ -308,7 +319,11 @@ func Load(configPath string, flags Flags) (*Config, error) {
 		cfg.Meshery.URL = defaultMesheryURL
 	}
 	cfg.Transport.Mode = TransportMode(strings.ToLower(strings.TrimSpace(string(cfg.Transport.Mode))))
-	cfg.Transport.Host = strings.ToLower(strings.TrimSpace(cfg.Transport.Host))
+	host := strings.ToLower(strings.TrimSpace(cfg.Transport.Host))
+	if strings.HasPrefix(host, "[") && strings.HasSuffix(host, "]") {
+		host = strings.TrimPrefix(strings.TrimSuffix(host, "]"), "[")
+	}
+	cfg.Transport.Host = host
 	if cfg.Transport.Mode == TransportHTTP {
 		// Trimmed: a key from a file or secret often ends in a newline,
 		// which no Authorization header can carry.

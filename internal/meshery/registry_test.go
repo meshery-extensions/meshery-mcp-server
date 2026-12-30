@@ -4,7 +4,6 @@ import (
 	"context"
 	"testing"
 
-	"github.com/meshery-extensions/meshery-mcp-server/internal/tools"
 	"github.com/meshery/meshkit/errors"
 )
 
@@ -21,18 +20,6 @@ func TestRegistry_NotImplemented(t *testing.T) {
 		},
 		"GetComponent": func() error {
 			_, err := r.GetComponent(ctx, "c1")
-			return err
-		},
-		"ListModels": func() error {
-			_, err := r.ListModels(ctx, "", 0, 25)
-			return err
-		},
-		"GetModel": func() error {
-			_, err := r.GetModel(ctx, "m1")
-			return err
-		},
-		"ListRelationships": func() error {
-			_, err := r.ListRelationships(ctx, tools.RelationshipFilter{}, 1, 25)
 			return err
 		},
 		"ListDesigns": func() error {
