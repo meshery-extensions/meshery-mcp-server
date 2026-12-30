@@ -6,10 +6,10 @@ Claude Desktop) at it. The server connects to a Meshery instance using the
 file).
 
 > [!NOTE]
-> **Early development.** The MCP server itself is not yet implemented: the
-> binary loads and validates its configuration, logs a startup line, and exits.
-> See [docs/config.md](docs/config.md) and the [project status](../README.md#project-status)
-> section of the README for what is built and what is planned.
+> **Early development.** The server runs over stdio and loopback Streamable
+> HTTP, but only `list_models`/`get_model` are wired to Meshery; the other
+> registered tools return "not implemented". See [config.md](config.md)
+> and the [project status](../README.md#project-status).
 
 ## Install methods
 
@@ -30,7 +30,7 @@ make build            # writes bin/meshery-mcp-server
 **Install with `go install`:**
 
 ```sh
-go install github.com/meshery-extensions/meshery-mcp-server@latest
+go install github.com/meshery-extensions/meshery-mcp-server/cmd/meshery-mcp-server@latest
 ```
 
 This puts `meshery-mcp-server` in your `$GOBIN` (usually

@@ -3,12 +3,9 @@
 Build, test, and contribute to the Meshery MCP Server.
 
 > [!NOTE]
-> **Early development.** The MCP server itself is not yet implemented: the
-> binary loads and validates its configuration, logs a startup line, and exits.
-> The [`internal/tools`](internal/tools),
-> [`internal/resources`](internal/resources), and
-> [`internal/prompts`](internal/prompts) packages are empty stubs waiting for
-> tool/resource/prompt registrations.
+> **Early development.** The server runs over stdio and loopback Streamable
+> HTTP; only `list_models`/`get_model` are wired to Meshery, and
+> `internal/resources`/`internal/prompts` are still empty stubs.
 
 ## Prerequisites
 

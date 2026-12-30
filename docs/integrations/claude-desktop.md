@@ -6,7 +6,7 @@ Server.
 ## Prerequisites
 
 - Meshery Server running locally (default `http://localhost:9081`)
-- Meshery MCP Server built and on your `PATH` (see [docs/installation.md](docs/installation.md))
+- Meshery MCP Server built and on your `PATH` (see [installation.md](../installation.md))
 - A Meshery provider token (`MESHERY_API_TOKEN`)
 
 ## Configure Claude Desktop
@@ -50,9 +50,9 @@ child process over stdio.
 
 1. Open a chat in Claude Desktop.
 2. Ask Claude to list available tools: *"What tools do you have access to?"*
-3. You should see the Meshery MCP Server's tools once they are implemented
-   (currently none are registered — see
-   [docs/tools-reference.md](docs/tools-reference.md)).
+3. You should see the registered tools (only `list_models`/`get_model`
+   work today; the rest return "not implemented" — see
+   [tools-reference.md](../tools-reference.md)).
 
 ## Troubleshooting
 
@@ -60,8 +60,8 @@ child process over stdio.
 |---------|--------------|-----|
 | Server doesn't appear | Wrong `command` path | Use an absolute path; confirm the binary is executable |
 | `token_configured=false` | No token | Set `MESHERY_API_TOKEN` in the config or run with the env var |
-| Server exits immediately | Meshery unreachable | Confirm Meshery Server is running at `MESHERY_SERVER_URL` |
-| Tools missing | Not yet implemented | Zero tools are registered on master — see [docs/tools-reference.md](docs/tools-reference.md) |
+| Server exits immediately | Invalid configuration | Run the binary directly; config errors are logged to `stderr` |
+| Tools missing | Wrong binary or toolsets scoped out | Check `MESHERY_MCP_TOOLSETS` and see [tools-reference.md](../tools-reference.md) |
 
 Because `stdout` carries the MCP protocol, the server logs to `stderr`. Run the
 binary directly to see startup errors:
