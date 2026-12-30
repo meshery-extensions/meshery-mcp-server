@@ -107,6 +107,8 @@ func TestListModels_ErrorHidesToken(t *testing.T) {
 		{"redirect path", location("/moved/secret-token/"), "not shown"},
 		{"encoded redirect path", location("/moved/secret%2Dtoken/"), "not shown"},
 		{"twice encoded redirect path", location("/moved/secret%252Dtoken/"), "not shown"},
+		{"JSON-escaped redirect path", location(`/moved/secret\u002dtoken/`), "not shown"},
+		{"redirect path encoded many times", location("/moved/%" + strings.Repeat("25", 100_000) + "2Dtoken"), "not shown"},
 		{"redirect host", location("https://secret-token.example.com/moved"), "not shown"},
 		{"malformed redirect", location("https://example.com/%zz?token=secret-token"), "malformed reply"},
 		{"plain body", reply(http.StatusInternalServerError, "bad token secret-token"), "HTTP 500"},

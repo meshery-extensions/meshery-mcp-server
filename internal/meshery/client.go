@@ -14,7 +14,6 @@ import (
 	"path"
 	"strings"
 	"time"
-	"unicode/utf8"
 )
 
 const (
@@ -110,32 +109,24 @@ func redirectTarget(resp *http.Response, token string) string {
 	if err != nil {
 		return "an unknown address"
 	}
-	target := (&url.URL{Scheme: u.Scheme, Host: u.Host, Path: u.Path}).String()
-	if mayContain(target, token) {
+	target := u.Scheme + "://" + u.Host + u.Path
+	if !isPlain(target) || token != "" && strings.Contains(target, token) {
 		return "an address that is not shown because it may contain the token"
 	}
 	return target
 }
 
-// mayContain reports whether s holds token, also when s is percent-encoded once
-// or more. It is true for text that cannot be checked.
-func mayContain(s, token string) bool {
-	if token == "" {
-		return false
-	}
-	for {
-		if strings.Contains(s, token) || !utf8.ValidString(s) {
-			return true
-		}
-		decoded, err := url.PathUnescape(s)
-		if err != nil {
-			return true
-		}
-		if decoded == s {
+// isPlain reports whether s has only characters that need no escaping in a URL.
+// Text with any other character could hold the token in an escaped form.
+func isPlain(s string) bool {
+	for _, c := range s {
+		switch {
+		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9', strings.ContainsRune("-._~:/[]", c):
+		default:
 			return false
 		}
-		s = decoded
 	}
+	return true
 }
 
 // requestError returns err if it describes the connection. Any other error is
