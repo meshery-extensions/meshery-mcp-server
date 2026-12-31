@@ -60,7 +60,7 @@ func (b Backoff) Delay(attempt int) time.Duration {
 			delay = b.Cap
 			break
 		}
-		if delay > 1<<62 {
+		if delay >= 1<<62 {
 			delay = 1 << 62
 			break
 		}

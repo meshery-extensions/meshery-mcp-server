@@ -80,6 +80,18 @@ func redactedURL(raw string) string {
 	return u.Redacted()
 }
 
+// sanitizeURLError returns err with any *url.Error URL redacted so embedded
+// credentials cannot leak through Unwrap or logging.
+func sanitizeURLError(err error) error {
+	var urlErr *url.Error
+	if !errors.As(err, &urlErr) {
+		return err
+	}
+	sanitized := *urlErr
+	sanitized.URL = redactedURL(urlErr.URL)
+	return &sanitized
+}
+
 // getJSON sends a GET request to endpoint, relative to the Meshery URL, and
 // decodes the reply into out. A 429 or 503 response is retried up to
 // maxRetries times, honoring Retry-After or falling back to exponential
@@ -118,9 +130,13 @@ func (c *Client) getJSON(ctx context.Context, endpoint string, query url.Values,
 
 		body, readErr := readLimited(resp.Body, maxErrorBodyBytes+int64(len(token)))
 		_ = resp.Body.Close()
-		if readErr != nil && !errors.Is(readErr, errResponseTooLarge) {
+		// Cancellation during the body read is still returned to the caller.
+		if readErr != nil && !errors.Is(readErr, errResponseTooLarge) &&
+			(ctx.Err() != nil || errors.Is(readErr, context.Canceled) || errors.Is(readErr, context.DeadlineExceeded)) {
 			return requestError(readErr)
 		}
+		// If the diagnostic body was incomplete, body is nil; status and
+		// headers still classify the response, including retryable 429/503.
 
 		result := Classify(resp, body)
 		switch {
@@ -131,13 +147,22 @@ func (c *Client) getJSON(ctx context.Context, endpoint string, query url.Values,
 		case result.Class == ClassInsufficientScope:
 			return &ErrInsufficientScope{
 				MissingScope: redact(token, result.MissingScope),
-				Underlying:   fmt.Errorf("HTTP %d %s", resp.StatusCode, redact(token, strings.TrimSpace(string(body)))),
+				Underlying:   newAPIError(http.MethodGet, endpoint, resp.StatusCode, body, token),
 			}
 		case result.Class == ClassRateLimited || result.Class == ClassServiceUnavailable:
 			if attempt >= c.maxRetries {
 				return newAPIError(http.MethodGet, endpoint, resp.StatusCode, body, token)
 			}
 			delay := result.RetryAfter
+			capDelay := c.backoff.Cap
+			if capDelay <= 0 {
+				capDelay = DefaultCapBackoff
+			}
+			if delay > capDelay {
+				// Retrying earlier than the server asked would defeat the
+				// rate limit; waiting that long would stall the tool call.
+				return newAPIError(http.MethodGet, endpoint, resp.StatusCode, body, token)
+			}
 			if delay <= 0 {
 				delay = c.backoff.Delay(attempt)
 			}
@@ -252,12 +277,7 @@ func requestError(err error) error {
 	var certErr *tls.CertificateVerificationError
 	if errors.As(cause, &netErr) || errors.As(cause, &certErr) ||
 		errors.Is(cause, context.Canceled) || errors.Is(cause, io.EOF) || errors.Is(cause, http.ErrSchemeMismatch) {
-		if urlErr != nil {
-			sanitized := *urlErr
-			sanitized.URL = redactedURL(urlErr.URL)
-			return &sanitized
-		}
-		return err
+		return sanitizeURLError(err)
 	}
 	return errors.New("meshery sent a malformed reply")
 }

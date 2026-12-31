@@ -60,21 +60,23 @@ func (c *Client) Ping(ctx context.Context) (VersionInfo, error) {
 	const endpoint = "/api/system/version"
 	u, err := c.endpointURL(endpoint, nil)
 	if err != nil {
-		return VersionInfo{}, &ConnectError{URL: redactedURL(c.baseURL), Kind: ConnectOther, Err: err}
+		return VersionInfo{}, &ConnectError{URL: redactedURL(c.baseURL), Kind: ConnectOther, Err: sanitizeURLError(err)}
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
-		return VersionInfo{}, &ConnectError{URL: redactedURL(c.baseURL), Kind: ConnectOther, Err: err}
+		return VersionInfo{}, &ConnectError{URL: redactedURL(c.baseURL), Kind: ConnectOther, Err: sanitizeURLError(err)}
 	}
 
 	resp, err := c.http.Do(req)
 	if err != nil {
+		err = sanitizeURLError(err)
 		return VersionInfo{}, &ConnectError{URL: redactedURL(c.baseURL), Kind: classifyConnect(err), Err: err}
 	}
 	defer func() { _ = resp.Body.Close() }()
 
 	body, readErr := readLimited(resp.Body, maxVersionBodyBytes)
 	if readErr != nil && !stderrors.Is(readErr, errResponseTooLarge) {
+		readErr = sanitizeURLError(readErr)
 		return VersionInfo{}, &ConnectError{URL: redactedURL(c.baseURL), Kind: classifyConnect(readErr), Err: readErr}
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {

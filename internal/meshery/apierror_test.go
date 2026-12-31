@@ -39,6 +39,12 @@ func TestNewAPIError_StatusCategories(t *testing.T) {
 				if !errors.Is(err, error(err)) {
 					t.Errorf("errors.Is(err, err) = false")
 				}
+			} else {
+				for _, kind := range []error{ErrValidation, ErrNotFound, ErrConflict, ErrServer} {
+					if errors.Is(err, kind) {
+						t.Errorf("errors.Is(err, %v) = true, want false", kind)
+					}
+				}
 			}
 		})
 	}

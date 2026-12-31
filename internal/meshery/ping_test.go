@@ -3,6 +3,7 @@ package meshery
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -111,5 +112,15 @@ func TestPing_UnreachableRedactsURLPassword(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "alice:xxxxx@") {
 		t.Errorf("err = %v, want the redacted URL", err)
+	}
+	unwrapped := errors.Unwrap(err)
+	if unwrapped == nil {
+		t.Fatal("errors.Unwrap(err) = nil, want the underlying URL error")
+	}
+	if strings.Contains(unwrapped.Error(), "supersecret") || strings.Contains(fmt.Sprintf("%+v", unwrapped), "supersecret") {
+		t.Errorf("unwrapped error leaks the URL password: %v", unwrapped)
+	}
+	if strings.Contains(fmt.Sprintf("%+v", connectErr), "supersecret") {
+		t.Errorf("ConnectError leaks the URL password: %+v", connectErr)
 	}
 }
