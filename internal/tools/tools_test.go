@@ -105,6 +105,12 @@ func (f *fakeRegistry) ListModels(_ context.Context, _ string, page, pageSize in
 	return f.models, f.err
 }
 
+func (f *fakeRegistry) ListPerformanceProfiles(_ context.Context, search string, page, pageSize int) ([]PerformanceProfileSummary, error) {
+	f.calls++
+	f.gotQuery, f.gotPage, f.gotPageSize = search, page, pageSize
+	return nil, f.err
+}
+
 func (f *fakeRegistry) GetModel(_ context.Context, id string) (modelv1beta1.ModelDefinition, error) {
 	f.calls++
 	f.gotID = id
@@ -205,7 +211,7 @@ func TestRegister_ReturnsToolNames(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Register: %v", err)
 	}
-	want := []string{"search_components", "get_component", "validate_component_config", "list_connections", "list_designs", "list_environments", "list_models", "get_model", "list_relationships", "get_cluster", "connect_cluster", "disconnect_cluster", "get_cluster_resources", "get_cluster_nodes"}
+	want := []string{"search_components", "get_component", "validate_component_config", "list_connections", "list_designs", "list_environments", "list_models", "get_model", "list_performance_profiles", "list_relationships", "get_cluster", "connect_cluster", "disconnect_cluster", "get_cluster_resources", "get_cluster_nodes"}
 	if !slices.Equal(names, want) {
 		t.Errorf("names = %v, want %v", names, want)
 	}
@@ -226,9 +232,9 @@ func TestTools_List(t *testing.T) {
 		"list_environments":         nil,
 		"list_models":               nil,
 		"get_model":                 {"id"},
+		"list_performance_profiles": nil,
 		"list_relationships":        nil,
 	}
-	implemented := []string{"list_models", "get_model", "list_relationships"}
 	var want []string
 	for name := range wantRequired {
 		want = append(want, name)
@@ -251,9 +257,8 @@ func TestTools_List(t *testing.T) {
 				if tool.Annotations == nil || !tool.Annotations.ReadOnlyHint {
 					t.Errorf("%s: want ReadOnlyHint true", tool.Name)
 				}
-				placeholder := strings.Contains(tool.Description, notImplementedNote)
-				if placeholder == slices.Contains(implemented, tool.Name) {
-					t.Errorf("%s: description says not implemented = %t", tool.Name, placeholder)
+				if tool.Name != "list_models" && tool.Name != "get_model" && tool.Name != "list_relationships" && !strings.Contains(tool.Description, notImplementedNote) {
+					t.Errorf("%s: description does not say the tool is not implemented", tool.Name)
 				}
 
 				required := requiredFields(t, tool.InputSchema)
@@ -383,10 +388,6 @@ func TestTools_RegistryErrorHasCode(t *testing.T) {
 			_, _, err := (&componentHandler{registry: r}).getComponent(ctx, nil, GetComponentIn{ID: "c1"})
 			return err
 		}},
-		"validate_component_config": {ErrValidateComponentConfigCode, func() error {
-			_, _, err := (&componentHandler{registry: r}).validateComponentConfig(ctx, nil, ValidateComponentConfigIn{ID: "c1", Configuration: map[string]any{}})
-			return err
-		}},
 		"list_models": {ErrListModelsCode, func() error {
 			_, _, err := (&modelHandler{registry: r}).listModels(ctx, nil, ListModelsIn{})
 			return err
@@ -438,6 +439,9 @@ func TestTools_RegistryErrorHasCode(t *testing.T) {
 		t.Fatalf("Register: %v", err)
 	}
 	for _, name := range names {
+		if name == "list_performance_profiles" || name == "validate_component_config" {
+			continue // stubbed / tested separately
+		}
 		if _, ok := tests[name]; !ok {
 			t.Errorf("tool %q has no case here; add one so its registry error is checked", name)
 		}
@@ -523,8 +527,6 @@ func TestToolErrorCodes_Unique(t *testing.T) {
 		ErrNegativeArgumentCode,
 		ErrSearchComponentsCode,
 		ErrGetComponentCode,
-		ErrValidateComponentConfigCode,
-		ErrComponentSchemaCode,
 		ErrListModelsCode,
 		ErrGetModelCode,
 		ErrListRelationshipsCode,

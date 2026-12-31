@@ -25,6 +25,7 @@ type Registry interface {
 	DesignRegistry
 	EnvironmentRegistry
 	ModelRegistry
+	PerformanceRegistry
 	RelationshipRegistry
 }
 
@@ -62,6 +63,7 @@ func ValidToolsets() []string {
 		"designs",
 		"environments",
 		"models",
+		"performance",
 		"relationships",
 		"clusters",
 	}
@@ -124,6 +126,7 @@ func toolsets(r Registry) []toolset {
 		designToolset(r),
 		environmentToolset(r),
 		modelToolset(r),
+		performanceToolset(r),
 		relationshipToolset(r),
 	}
 	if cr, ok := r.(ClusterRegistry); ok {
