@@ -10,6 +10,9 @@ import (
 // type owns one domain's endpoints and response mapping.
 type Registry struct {
 	*Components
+	*Connections
+	*Designs
+	*Environments
 	*Models
 	*Relationships
 }
@@ -17,27 +20,15 @@ type Registry struct {
 func NewRegistry(c *Client) *Registry {
 	return &Registry{
 		Components:    &Components{client: c},
+		Connections:   &Connections{client: c},
+		Designs:       &Designs{client: c},
+		Environments:  &Environments{client: c},
 		Models:        &Models{client: c},
 		Relationships: &Relationships{client: c},
 	}
 }
 
 var _ tools.Registry = (*Registry)(nil)
-
-// ListDesigns returns Meshery designs; stubbed until Meshery design API client wiring is added.
-func (r *Registry) ListDesigns(_ context.Context, _ string, _, _ int) ([]tools.DesignSummary, error) {
-	return nil, ErrNotImplemented("list_designs")
-}
-
-// ListEnvironments returns Meshery environments; stubbed until Meshery environment API client wiring is added.
-func (r *Registry) ListEnvironments(_ context.Context, _ string, _, _ int) ([]tools.EnvironmentSummary, error) {
-	return nil, ErrNotImplemented("list_environments")
-}
-
-// ListConnections returns Meshery Kubernetes connections; stubbed until Meshery connection API client wiring is added.
-func (r *Registry) ListConnections(_ context.Context, _ string, _, _ int) ([]tools.ConnectionSummary, error) {
-	return nil, ErrNotImplemented("list_connections")
-}
 
 // GetCluster returns cluster details; stubbed until Meshery cluster API client wiring is added.
 func (r *Registry) GetCluster(_ context.Context, _ string) (tools.ClusterSummary, error) {

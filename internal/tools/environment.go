@@ -15,7 +15,7 @@ type EnvironmentSummary struct {
 
 // EnvironmentRegistry is what the environment tools need from Meshery.
 type EnvironmentRegistry interface {
-	ListEnvironments(ctx context.Context, search string, page, pageSize int) ([]EnvironmentSummary, error)
+	ListEnvironments(ctx context.Context, orgID, search string, page, pageSize int) ([]EnvironmentSummary, error)
 }
 
 type environmentHandler struct {
@@ -34,6 +34,7 @@ func environmentToolset(r EnvironmentRegistry) toolset {
 
 // ListEnvironmentsIn is the input for list_environments.
 type ListEnvironmentsIn struct {
+	OrgID    string `json:"org_id,omitempty" jsonschema:"Organization ID to list environments for (required by Meshery; may be omitted only for a local provider)"`
 	Search   string `json:"search,omitempty" jsonschema:"Optional substring to filter environment names"`
 	Page     int    `json:"page,omitempty" jsonschema:"1-based page number (default 1)"`
 	PageSize int    `json:"page_size,omitempty" jsonschema:"Results per page, 1..100 (default 25)"`
@@ -46,7 +47,7 @@ type ListEnvironmentsOut struct {
 
 var listEnvironmentsTool = &mcp.Tool{
 	Name:        "list_environments",
-	Description: "List Meshery environments, optionally filtered by name. " + notImplementedNote,
+	Description: "List Meshery environments in an organization, optionally filtered by name.",
 	Annotations: readOnly(),
 }
 
@@ -55,7 +56,7 @@ func (h *environmentHandler) listEnvironments(ctx context.Context, _ *mcp.CallTo
 	if err != nil {
 		return nil, ListEnvironmentsOut{}, err
 	}
-	envs, err := h.registry.ListEnvironments(ctx, in.Search, page, pageSize)
+	envs, err := h.registry.ListEnvironments(ctx, in.OrgID, in.Search, page, pageSize)
 	if err != nil {
 		return nil, ListEnvironmentsOut{}, fromRegistry(err, ErrListEnvironments)
 	}

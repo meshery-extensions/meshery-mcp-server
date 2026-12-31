@@ -47,7 +47,7 @@ type ListConnectionsOut struct {
 
 var listConnectionsTool = &mcp.Tool{
 	Name:        "list_connections",
-	Description: "List Kubernetes cluster connections registered in Meshery. " + notImplementedNote,
+	Description: "List Kubernetes cluster connections registered in Meshery.",
 	Annotations: readOnly(),
 }
 

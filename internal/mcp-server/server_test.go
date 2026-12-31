@@ -58,7 +58,7 @@ func (f *fakeRegistry) GetClusterNodes(ctx context.Context, _ string) ([]string,
 	return nil, nil
 }
 
-func (f *fakeRegistry) ListEnvironments(_ context.Context, _ string, _, _ int) ([]tools.EnvironmentSummary, error) {
+func (f *fakeRegistry) ListEnvironments(_ context.Context, _, _ string, _, _ int) ([]tools.EnvironmentSummary, error) {
 	return nil, nil
 }
 
