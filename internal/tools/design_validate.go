@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"sigs.k8s.io/yaml"
+	"gopkg.in/yaml.v3"
 )
 
 // ValidateDesignIn is the input for validate_design.
@@ -60,9 +60,13 @@ func (h *designHandler) validateDesign(ctx context.Context, _ *mcp.CallToolReque
 	if raw == "" {
 		return nil, ValidateDesignOut{}, ErrRequiredArgument("design")
 	}
-	jsonBytes, err := yaml.YAMLToJSON([]byte(raw))
-	if err != nil {
+	var rawMap map[string]any
+	if err := yaml.Unmarshal([]byte(raw), &rawMap); err != nil {
 		return nil, ValidateDesignOut{}, fmt.Errorf("validate_design: invalid YAML/JSON: %w", err)
+	}
+	jsonBytes, err := json.Marshal(rawMap)
+	if err != nil {
+		return nil, ValidateDesignOut{}, fmt.Errorf("validate_design: invalid design structure: %w", err)
 	}
 	var d parsedDesign
 	if err := json.Unmarshal(jsonBytes, &d); err != nil {
