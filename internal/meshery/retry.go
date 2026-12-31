@@ -14,6 +14,9 @@ const DefaultBaseBackoff = 200 * time.Millisecond
 // DefaultCapBackoff is the maximum backoff delay.
 const DefaultCapBackoff = 8 * time.Second
 
+// Clock is the source of time for parsing Retry-After HTTP dates.
+var Clock = time.Now
+
 // parseRetryAfter parses an HTTP Retry-After header value: either a
 // delta-seconds integer or an HTTP-date. It returns ok=false when the value
 // is absent or cannot be parsed.
@@ -25,7 +28,7 @@ func parseRetryAfter(value string) (time.Duration, bool) {
 		return time.Duration(n) * time.Second, true
 	}
 	if t, err := http.ParseTime(value); err == nil {
-		d := time.Until(t)
+		d := t.Sub(Clock())
 		if d < 0 {
 			return 0, true
 		}
