@@ -4,7 +4,6 @@ import (
 	"context"
 	"testing"
 
-	"github.com/meshery-extensions/meshery-mcp-server/internal/tools"
 	"github.com/meshery/meshkit/errors"
 )
 

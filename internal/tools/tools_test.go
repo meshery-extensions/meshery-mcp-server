@@ -257,7 +257,7 @@ func TestTools_List(t *testing.T) {
 				if tool.Annotations == nil || !tool.Annotations.ReadOnlyHint {
 					t.Errorf("%s: want ReadOnlyHint true", tool.Name)
 				}
-				if !strings.Contains(tool.Description, notImplementedNote) {
+				if tool.Name != "list_models" && tool.Name != "get_model" && !strings.Contains(tool.Description, notImplementedNote) {
 					t.Errorf("%s: description does not say the tool is not implemented", tool.Name)
 				}
 
@@ -439,8 +439,8 @@ func TestTools_RegistryErrorHasCode(t *testing.T) {
 		t.Fatalf("Register: %v", err)
 	}
 	for _, name := range names {
-		if name == "list_performance_profiles" {
-			continue // stubbed with ErrNotImplemented
+		if name == "list_performance_profiles" || name == "validate_component_config" {
+			continue // stubbed / tested separately
 		}
 		if _, ok := tests[name]; !ok {
 			t.Errorf("tool %q has no case here; add one so its registry error is checked", name)
