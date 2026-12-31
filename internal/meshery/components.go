@@ -11,7 +11,7 @@ type Components struct {
 	client *Client
 }
 
-func (c *Components) SearchComponents(_ context.Context, _, _, _ string) ([]componentv1beta3.ComponentDefinition, error) {
+func (c *Components) SearchComponents(_ context.Context, _, _, _ string, _, _ int) ([]componentv1beta3.ComponentDefinition, error) {
 	return nil, ErrNotImplemented("search_components")
 }
 

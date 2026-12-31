@@ -2,12 +2,15 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 
 	"github.com/meshery/meshkit/logger"
@@ -36,35 +39,79 @@ func main() {
 		os.Exit(1)
 	}
 
-	if log, err := run(boot); err != nil {
+	if log, err := run(boot, os.Args[1:], os.Stdout); err != nil {
 		log.Error(err)
 		os.Exit(1)
 	}
 }
 
-// run returns the logger to report its error with: the boot logger if the
-// config could not be loaded, the configured logger otherwise.
-func run(boot logger.Handler) (logger.Handler, error) {
-	configPath := flag.String("config", "", "path to a YAML config file (optional)")
-	transport := flag.String("transport", "", "stdio or http (default stdio; env MESHERY_MCP_TRANSPORT)")
-	host := flag.String("host", "", "http only: loopback address to listen on (default 127.0.0.1; env MESHERY_MCP_HOST)")
-	port := flag.Int("port", 0, "http only: port to listen on (default 8080; env MESHERY_MCP_PORT)")
-	flag.Parse()
+// cliArgs is what parseFlags reads from the command line.
+type cliArgs struct {
+	configPath string
+	flags      config.Flags
+	// showVersion means print the version and exit without loading the config.
+	showVersion bool
+}
+
+// versionString is what --version prints.
+func versionString() string {
+	return fmt.Sprintf("%s %s (commit %s)", appName, version, commitsha)
+}
+
+func parseFlags(fs *flag.FlagSet, args []string) (cliArgs, error) {
+	showVersion := fs.Bool("version", false, "print the version and exit")
+	configPath := fs.String("config", "", "path to a YAML config file (optional)")
+	transport := fs.String("transport", "", "stdio or http (default stdio; env MESHERY_MCP_TRANSPORT)")
+	host := fs.String("host", "", "http only: loopback address to listen on (default 127.0.0.1; env MESHERY_MCP_HOST)")
+	// flag.Int interprets a leading zero as octal.
+	var flags config.Flags
+	fs.Func("port", "http only: decimal `port` to listen on (default 8080; env MESHERY_MCP_PORT)", func(value string) error {
+		port, err := strconv.Atoi(strings.TrimSpace(value))
+		if err != nil {
+			return err
+		}
+		flags.Port = &port
+		return nil
+	})
+	toolsets := fs.String("toolsets", "", "comma-separated toolsets to enable (default all; env MESHERY_MCP_TOOLSETS)")
+	if err := fs.Parse(args); err != nil {
+		return cliArgs{}, err
+	}
+	if fs.NArg() > 0 {
+		return cliArgs{}, errors.New("unexpected positional argument: use --config <path> to load a configuration file")
+	}
 
 	// Only flags given on the command line override the environment and file.
-	var flags config.Flags
-	flag.Visit(func(f *flag.Flag) {
+	fs.Visit(func(f *flag.Flag) {
 		switch f.Name {
 		case "transport":
 			flags.Transport = transport
 		case "host":
 			flags.Host = host
-		case "port":
-			flags.Port = port
+		case "toolsets":
+			flags.Toolsets = toolsets
 		}
 	})
 
-	cfg, err := config.Load(*configPath, flags)
+	return cliArgs{configPath: *configPath, flags: flags, showVersion: *showVersion}, nil
+}
+
+// run returns the logger to report its error with: the boot logger if the
+// config could not be loaded, the configured logger otherwise. args are the
+// command-line arguments without the program name; --version is printed to
+// stdout.
+func run(boot logger.Handler, args []string, stdout io.Writer) (logger.Handler, error) {
+	cli, err := parseFlags(flag.NewFlagSet(appName, flag.ExitOnError), args)
+	if err != nil {
+		return boot, err
+	}
+	if cli.showVersion {
+		// Before config.Load, so the version prints even when the
+		// configuration is invalid.
+		_, err := fmt.Fprintln(stdout, versionString())
+		return boot, err
+	}
+	cfg, err := config.Load(cli.configPath, cli.flags)
 	if err != nil {
 		return boot, err
 	}
@@ -90,6 +137,7 @@ func run(boot logger.Handler) (logger.Handler, error) {
 		Version:     version,
 		Logger:      sdkLog,
 		Registry:    meshery.NewRegistry(meshery.NewClient(cfg.Meshery.URL)),
+		Toolsets:    cfg.Tools.Toolsets,
 		Credentials: auth.Resolver(cfg.Auth),
 	}
 

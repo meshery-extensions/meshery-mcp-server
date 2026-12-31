@@ -2,6 +2,7 @@ package tools
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/meshery/meshkit/errors"
 )
@@ -16,7 +17,39 @@ const (
 	ErrListModelsCode        = "meshery-mcp-server-1006"
 	ErrGetModelCode          = "meshery-mcp-server-1007"
 	ErrListRelationshipsCode = "meshery-mcp-server-1008"
+	ErrUnknownToolsetCode    = "meshery-mcp-server-1028"
+
+	ErrGetClusterCode              = "meshery-mcp-server-1030"
+	ErrConnectClusterCode          = "meshery-mcp-server-1031"
+	ErrDisconnectClusterCode       = "meshery-mcp-server-1032"
+	ErrGetClusterResourcesCode     = "meshery-mcp-server-1033"
+	ErrGetClusterNodesCode         = "meshery-mcp-server-1034"
+	ErrListConnectionsCode         = "meshery-mcp-server-1035"
+	ErrListDesignsCode             = "meshery-mcp-server-1036"
+	ErrListEnvironmentsCode        = "meshery-mcp-server-1037"
+	ErrValidateComponentConfigCode = "meshery-mcp-server-1038"
+	ErrComponentSchemaCode         = "meshery-mcp-server-1039"
 )
+
+// ErrValidateComponentConfig is returned when the registry fails to get a component
+// for configuration validation.
+func ErrValidateComponentConfig(err error, id string) error {
+	return errors.New(ErrValidateComponentConfigCode, errors.Alert,
+		[]string{"Unable to retrieve component for configuration validation"},
+		[]string{fmt.Sprintf("Getting component %q failed: %v", id, err)},
+		[]string{"The component does not exist, or the Meshery server returned an error or could not be reached"},
+		[]string{"Check the component ID with search_components, and that the Meshery server is reachable"})
+}
+
+// ErrComponentSchema is returned when a component schema cannot be decoded, compiled,
+// or evaluated safely.
+func ErrComponentSchema(id string) error {
+	return errors.New(ErrComponentSchemaCode, errors.Alert,
+		[]string{"Unable to validate component configuration"},
+		[]string{fmt.Sprintf("The schema for component %q could not be compiled or evaluated", id)},
+		[]string{"The schema is missing, malformed, uses an unsupported dialect, requires an external reference, or contains a cyclic reference"},
+		[]string{"Provide a valid component schema with references contained in that schema"})
+}
 
 // fromRegistry returns a registry error to the AI. A MeshKit error already
 // describes the failure with its own code, cause and remedy, so it is
@@ -109,4 +142,85 @@ func ErrListRelationships(err error) error {
 		[]string{fmt.Sprintf("Listing relationships failed: %v", err)},
 		[]string{"The Meshery server returned an error or could not be reached"},
 		[]string{"Check that the Meshery server is running and reachable, then try again"})
+}
+
+// ErrGetCluster is returned when the registry fails to get a cluster.
+func ErrGetCluster(err error, id string) error {
+	return errors.New(ErrGetClusterCode, errors.Alert,
+		[]string{"Unable to get cluster"},
+		[]string{fmt.Sprintf("Getting cluster %q failed: %v", id, err)},
+		[]string{"The cluster does not exist, or the Meshery server returned an error or could not be reached"},
+		[]string{"Check the cluster ID with list_connections, and that the Meshery server is reachable"})
+}
+
+// ErrConnectCluster is returned when the registry fails to connect a cluster.
+func ErrConnectCluster(err error, id string) error {
+	return errors.New(ErrConnectClusterCode, errors.Alert,
+		[]string{"Unable to connect cluster"},
+		[]string{fmt.Sprintf("Connecting cluster %q failed: %v", id, err)},
+		[]string{"The cluster does not exist, or the Meshery server returned an error or could not be reached"},
+		[]string{"Check the cluster ID with list_connections, and that the Meshery server is reachable"})
+}
+
+// ErrDisconnectCluster is returned when the registry fails to disconnect a cluster.
+func ErrDisconnectCluster(err error, id string) error {
+	return errors.New(ErrDisconnectClusterCode, errors.Alert,
+		[]string{"Unable to disconnect cluster"},
+		[]string{fmt.Sprintf("Disconnecting cluster %q failed: %v", id, err)},
+		[]string{"The cluster does not exist, or the Meshery server returned an error or could not be reached"},
+		[]string{"Check the cluster ID with list_connections, and that the Meshery server is reachable"})
+}
+
+// ErrGetClusterResources is returned when the registry fails to list a cluster's resources.
+func ErrGetClusterResources(err error, id string) error {
+	return errors.New(ErrGetClusterResourcesCode, errors.Alert,
+		[]string{"Unable to get cluster resources"},
+		[]string{fmt.Sprintf("Getting resources of cluster %q failed: %v", id, err)},
+		[]string{"The cluster does not exist, or the Meshery server returned an error or could not be reached"},
+		[]string{"Check the cluster ID with list_connections, and that the Meshery server is reachable"})
+}
+
+// ErrGetClusterNodes is returned when the registry fails to list a cluster's nodes.
+func ErrGetClusterNodes(err error, id string) error {
+	return errors.New(ErrGetClusterNodesCode, errors.Alert,
+		[]string{"Unable to get cluster nodes"},
+		[]string{fmt.Sprintf("Getting nodes of cluster %q failed: %v", id, err)},
+		[]string{"The cluster does not exist, or the Meshery server returned an error or could not be reached"},
+		[]string{"Check the cluster ID with list_connections, and that the Meshery server is reachable"})
+}
+
+// ErrListConnections is returned when the registry fails to list connections.
+func ErrListConnections(err error) error {
+	return errors.New(ErrListConnectionsCode, errors.Alert,
+		[]string{"Unable to list connections"},
+		[]string{fmt.Sprintf("Listing connections failed: %v", err)},
+		[]string{"The Meshery server returned an error or could not be reached"},
+		[]string{"Check that the Meshery server is running and reachable, then try again"})
+}
+
+// ErrListDesigns is returned when the registry fails to list designs.
+func ErrListDesigns(err error) error {
+	return errors.New(ErrListDesignsCode, errors.Alert,
+		[]string{"Unable to list designs"},
+		[]string{fmt.Sprintf("Listing designs failed: %v", err)},
+		[]string{"The Meshery server returned an error or could not be reached"},
+		[]string{"Check that the Meshery server is running and reachable, then try again"})
+}
+
+// ErrListEnvironments is returned when the registry fails to list environments.
+func ErrListEnvironments(err error) error {
+	return errors.New(ErrListEnvironmentsCode, errors.Alert,
+		[]string{"Unable to list environments"},
+		[]string{fmt.Sprintf("Listing environments failed: %v", err)},
+		[]string{"The Meshery server returned an error or could not be reached"},
+		[]string{"Check that the Meshery server is running and reachable, then try again"})
+}
+
+// ErrUnknownToolset is returned when RegisterToolsets is given an unrecognized toolset name.
+func ErrUnknownToolset(name string) error {
+	return errors.New(ErrUnknownToolsetCode, errors.Alert,
+		[]string{"Unknown MCP toolset"},
+		[]string{fmt.Sprintf("Toolset %q is not recognized", name)},
+		[]string{"An unsupported toolset name was passed to tools.RegisterToolsets"},
+		[]string{"Use one of: " + strings.Join(ValidToolsets(), ", ")})
 }

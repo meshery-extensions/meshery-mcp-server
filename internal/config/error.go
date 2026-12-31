@@ -2,8 +2,11 @@ package config
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/meshery/meshkit/errors"
+
+	"github.com/meshery-extensions/meshery-mcp-server/internal/tools"
 )
 
 const (
@@ -18,6 +21,8 @@ const (
 	ErrAccessKeyRequiredCode     = "meshery-mcp-server-1018"
 	ErrAccessKeyInConfigFileCode = "meshery-mcp-server-1019"
 	ErrInvalidLogFormatCode      = "meshery-mcp-server-1023"
+	ErrInvalidToolsetCode        = "meshery-mcp-server-1029"
+	ErrUnknownConfigKeysCode     = "meshery-mcp-server-1040"
 )
 
 // ErrReadConfigFile is returned when the --config file cannot be read or parsed.
@@ -97,12 +102,13 @@ func ErrNonLoopbackHost(host string) error {
 		[]string{"Set --host / MESHERY_MCP_HOST to 127.0.0.1, ::1 or localhost"})
 }
 
-// ErrInvalidPort is returned when the http transport port is out of range.
-func ErrInvalidPort(port int) error {
+// ErrInvalidPort is returned when the http transport port is out of range,
+// not a whole number, or a boolean.
+func ErrInvalidPort(port any) error {
 	return errors.New(ErrInvalidPortCode, errors.Alert,
 		[]string{"Invalid port"},
-		[]string{fmt.Sprintf("Port %d is outside 1-65535", port)},
-		[]string{"--port, MESHERY_MCP_PORT or transport.port is out of range"},
+		[]string{fmt.Sprintf("Port %v is not a whole number between 1 and 65535", port)},
+		[]string{"--port, MESHERY_MCP_PORT or transport.port is out of range, has a fractional part, or is a boolean"},
 		[]string{"Set --port / MESHERY_MCP_PORT to a number between 1 and 65535"})
 }
 
@@ -123,4 +129,24 @@ func ErrInvalidLogFormat(format string) error {
 		[]string{fmt.Sprintf("Log format %q is not supported", format)},
 		[]string{"LOG_FORMAT or log.format has a typo"},
 		[]string{"Set LOG_FORMAT to text or json"})
+}
+
+// ErrInvalidToolset is returned when --toolsets / MESHERY_MCP_TOOLSETS /
+// tools.toolsets contains an unrecognized toolset name.
+func ErrInvalidToolset(name string) error {
+	return errors.New(ErrInvalidToolsetCode, errors.Alert,
+		[]string{"Invalid MCP toolset"},
+		[]string{fmt.Sprintf("Toolset %q is not supported", name)},
+		[]string{"--toolsets, MESHERY_MCP_TOOLSETS or tools.toolsets contains an unrecognized toolset name"},
+		[]string{"Use a comma-separated list of: " + strings.Join(tools.ValidToolsets(), ", ")})
+}
+
+// ErrUnknownConfigKeys is returned when the config file contains keys that
+// are not settings, usually because of a typo.
+func ErrUnknownConfigKeys(keys []string, path string) error {
+	return errors.New(ErrUnknownConfigKeysCode, errors.Alert,
+		[]string{"Unknown key in the config file"},
+		[]string{fmt.Sprintf("%q contains unknown keys: %s", path, strings.Join(keys, ", "))},
+		[]string{"A key in the file passed with --config is misspelled or is not a setting; it would otherwise be ignored and the default used"},
+		[]string{"Fix or remove the key. Valid keys: " + strings.Join(fileKeys, ", ")})
 }
