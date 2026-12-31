@@ -6,8 +6,10 @@
 package config
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"net"
 	"net/url"
@@ -17,6 +19,7 @@ import (
 	"strings"
 
 	"github.com/spf13/viper"
+	"go.yaml.in/yaml/v3"
 
 	"github.com/meshery-extensions/meshery-mcp-server/internal/tools"
 )
@@ -163,10 +166,55 @@ type Flags struct {
 	Toolsets  *string
 }
 
+// configDecoders keeps Viper's default decoders for non-YAML formats.
+type configDecoders struct{}
+
+func (configDecoders) Decoder(format string) (viper.Decoder, error) {
+	switch strings.ToLower(format) {
+	case "yaml", "yml":
+		return singleDocumentYAML{}, nil
+	default:
+		return viper.NewCodecRegistry().Decoder(format)
+	}
+}
+
+type singleDocumentYAML struct{}
+
+func (singleDocumentYAML) Decode(data []byte, dst map[string]any) error {
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+	if err := dec.Decode(&dst); err != nil {
+		if errors.Is(err, io.EOF) {
+			return nil // Empty files use the defaults.
+		}
+		return err
+	}
+
+	// A section with every setting commented out is null in YAML. Left in,
+	// it would be reported as an unknown key and could shadow the section's
+	// defaults, so drop it. An unknown empty section is kept and rejected.
+	for key, value := range dst {
+		if value == nil && slices.ContainsFunc(fileKeys, func(k string) bool {
+			return strings.HasPrefix(k, strings.ToLower(key)+".")
+		}) {
+			delete(dst, key)
+		}
+	}
+
+	// Viper's default YAML decoder silently ignores everything after the first document.
+	var extra yaml.Node
+	if err := dec.Decode(&extra); err != nil {
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		return err
+	}
+	return errors.New("configuration must contain only one YAML document")
+}
+
 // Load builds the configuration. configPath is optional; an empty string
 // means no file is read.
 func Load(configPath string, flags Flags) (*Config, error) {
-	v := viper.New()
+	v := viper.NewWithOptions(viper.WithDecoderRegistry(configDecoders{}))
 	v.SetDefault(keyMesheryURL, defaultMesheryURL)
 	v.SetDefault(keyTransportMode, string(defaultTransportMode))
 	v.SetDefault(keyTransportHost, defaultTransportHost)
@@ -263,8 +311,19 @@ func Load(configPath string, flags Flags) (*Config, error) {
 	// which HTTP headers and cookies cannot send cleanly, and whitespace-only
 	// values count as unset.
 	cfg.Auth.Token = Secret(strings.TrimSpace(os.Getenv(envMesheryToken)))
+	// Trimmed: a URL pasted into an env file or secret often carries a trailing
+	// newline or spaces, which url.Parse rejects. Whitespace-only counts as
+	// unset, as it does for the token.
+	cfg.Meshery.URL = strings.TrimSpace(cfg.Meshery.URL)
+	if cfg.Meshery.URL == "" {
+		cfg.Meshery.URL = defaultMesheryURL
+	}
 	cfg.Transport.Mode = TransportMode(strings.ToLower(strings.TrimSpace(string(cfg.Transport.Mode))))
-	cfg.Transport.Host = strings.ToLower(strings.TrimSpace(cfg.Transport.Host))
+	host := strings.ToLower(strings.TrimSpace(cfg.Transport.Host))
+	if strings.HasPrefix(host, "[") && strings.HasSuffix(host, "]") {
+		host = strings.TrimPrefix(strings.TrimSuffix(host, "]"), "[")
+	}
+	cfg.Transport.Host = host
 	if cfg.Transport.Mode == TransportHTTP {
 		// Trimmed: a key from a file or secret often ends in a newline,
 		// which no Authorization header can carry.

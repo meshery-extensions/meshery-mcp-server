@@ -77,7 +77,7 @@ func modelSummary(m modelv1beta1.ModelDefinition) ModelSummary {
 var listModelsTool = &mcp.Tool{
 	Name:        "list_models",
 	Title:       "List models",
-	Description: "List registered Meshery models, the packages that define components and relationships. " + notImplementedNote,
+	Description: "List registered Meshery models, the packages that define components and relationships.",
 	Annotations: readOnly(),
 }
 
@@ -111,7 +111,7 @@ func (h *modelHandler) listModels(ctx context.Context, _ *mcp.CallToolRequest, i
 var getModelTool = &mcp.Tool{
 	Name:        "get_model",
 	Title:       "Get model",
-	Description: "Get a Meshery model's details. " + notImplementedNote,
+	Description: "Get a Meshery model's details.",
 	Annotations: readOnly(),
 }
 
