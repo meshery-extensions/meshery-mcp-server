@@ -14,7 +14,7 @@ type Prompts struct{}
 // Register adds Meshery's guided infrastructure workflow prompts to s and returns their names.
 func Register(s *mcp.Server) ([]string, error) {
 	if s == nil {
-		return nil, fmt.Errorf("prompts: mcp server is required")
+		return nil, ErrServerRequired()
 	}
 
 	defs := []struct {
@@ -32,7 +32,7 @@ func Register(s *mcp.Server) ([]string, error) {
 			handler: func(_ context.Context, req *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
 				goal := strings.TrimSpace(req.Params.Arguments["goal"])
 				if goal == "" {
-					return nil, fmt.Errorf("prompts: required argument %q is missing", "goal")
+					return nil, ErrRequiredArgument("goal")
 				}
 				return &mcp.GetPromptResult{
 					Description: "Guided infrastructure design workflow",
@@ -58,7 +58,7 @@ func Register(s *mcp.Server) ([]string, error) {
 			handler: func(_ context.Context, req *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
 				target := strings.TrimSpace(req.Params.Arguments["target"])
 				if target == "" {
-					return nil, fmt.Errorf("prompts: required argument %q is missing", "target")
+					return nil, ErrRequiredArgument("target")
 				}
 				return &mcp.GetPromptResult{
 					Description: "Guided workload troubleshooting workflow",
