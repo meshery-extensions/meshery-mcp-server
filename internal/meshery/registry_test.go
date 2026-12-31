@@ -23,20 +23,8 @@ func TestRegistry_NotImplemented(t *testing.T) {
 			_, err := r.GetComponent(ctx, "c1")
 			return err
 		},
-		"ListModels": func() error {
-			_, err := r.ListModels(ctx, "", 0, 25)
-			return err
-		},
 		"ListPerformanceProfiles": func() error {
 			_, err := r.ListPerformanceProfiles(ctx, "", 0, 25)
-			return err
-		},
-		"GetModel": func() error {
-			_, err := r.GetModel(ctx, "m1")
-			return err
-		},
-		"ListRelationships": func() error {
-			_, err := r.ListRelationships(ctx, tools.RelationshipFilter{}, 1, 25)
 			return err
 		},
 		"ListDesigns": func() error {
