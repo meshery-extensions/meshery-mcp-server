@@ -9,6 +9,8 @@
 package tools
 
 import (
+	"strings"
+
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -19,7 +21,9 @@ import (
 // pass those to the AI unchanged, and wrap any other error.
 type Registry interface {
 	ComponentRegistry
+	ConnectionRegistry
 	DesignRegistry
+	EnvironmentRegistry
 	ModelRegistry
 	RelationshipRegistry
 }
@@ -50,10 +54,30 @@ func newToolEntry[In, Out any](t *mcp.Tool, h mcp.ToolHandlerFor[In, Out]) toolE
 	}
 }
 
+// ValidToolsets returns the supported toolset names in canonical order.
+func ValidToolsets() []string {
+	return []string{
+		"components",
+		"connections",
+		"designs",
+		"environments",
+		"models",
+		"relationships",
+		"clusters",
+	}
+}
+
 // Register adds every tool to s and returns their names, in registration
 // order. The SDK has no way to list a server's tools, so this is how the
 // server learns what it registered.
 func Register(s *mcp.Server, r Registry) ([]string, error) {
+	return RegisterToolsets(s, r, nil)
+}
+
+// RegisterToolsets adds tools belonging to enabled toolsets to s and returns
+// their names in registration order. An empty enabled slice registers every
+// available toolset.
+func RegisterToolsets(s *mcp.Server, r Registry, enabled []string) ([]string, error) {
 	if s == nil {
 		return nil, ErrServerRequired()
 	}
@@ -61,8 +85,30 @@ func Register(s *mcp.Server, r Registry) ([]string, error) {
 		return nil, ErrRegistryRequired()
 	}
 
+	var filter map[string]bool
+	if len(enabled) > 0 {
+		known := make(map[string]bool, len(ValidToolsets()))
+		for _, name := range ValidToolsets() {
+			known[name] = true
+		}
+		filter = make(map[string]bool, len(enabled))
+		for _, raw := range enabled {
+			name := strings.ToLower(strings.TrimSpace(raw))
+			if name == "" {
+				continue
+			}
+			if !known[name] {
+				return nil, ErrUnknownToolset(name)
+			}
+			filter[name] = true
+		}
+	}
+
 	var names []string
 	for _, ts := range toolsets(r) {
+		if len(filter) > 0 && !filter[ts.name] {
+			continue
+		}
 		for _, entry := range ts.tools {
 			entry.add(s)
 			names = append(names, entry.tool.Name)
@@ -72,12 +118,18 @@ func Register(s *mcp.Server, r Registry) ([]string, error) {
 }
 
 func toolsets(r Registry) []toolset {
-	return []toolset{
+	sets := []toolset{
 		componentToolset(r),
+		connectionToolset(r),
 		designToolset(r),
+		environmentToolset(r),
 		modelToolset(r),
 		relationshipToolset(r),
 	}
+	if cr, ok := r.(ClusterRegistry); ok {
+		sets = append(sets, clusterToolset(cr))
+	}
+	return sets
 }
 
 func readOnly() *mcp.ToolAnnotations {

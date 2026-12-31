@@ -14,24 +14,12 @@ func TestRegistry_NotImplemented(t *testing.T) {
 	ctx := context.Background()
 
 	calls := map[string]func() error{
-		"SearchComponents": func() error {
-			_, err := r.SearchComponents(ctx, "pod", "", "")
-			return err
-		},
 		"GetComponent": func() error {
 			_, err := r.GetComponent(ctx, "c1")
 			return err
 		},
-		"ListModels": func() error {
-			_, err := r.ListModels(ctx, "", 0, 25)
-			return err
-		},
-		"GetModel": func() error {
-			_, err := r.GetModel(ctx, "m1")
-			return err
-		},
-		"ListRelationships": func() error {
-			_, err := r.ListRelationships(ctx, "")
+		"ListDesigns": func() error {
+			_, err := r.ListDesigns(ctx, "", 1, 25)
 			return err
 		},
 	}

@@ -27,7 +27,7 @@ It is an official [Meshery Extension](https://meshery.io/extensions), written in
 ## Project status
 
 > [!NOTE]
-> **Early development.** The MCP server runs over stdio and over Streamable HTTP on localhost, but it does not call Meshery yet: its tools are placeholders that return a "not implemented" error.
+> **Early development.** The MCP server runs over stdio and over Streamable HTTP on localhost, and `list_models`, `get_model`, `search_components` and `list_relationships` read the registry of a Meshery server. The other tools are placeholders that return a "not implemented" error.
 
 | Area | Status |
 |---|---|
@@ -36,8 +36,8 @@ It is an official [Meshery Extension](https://meshery.io/extensions), written in
 | MCP server over stdio | ✅ Done |
 | MCP server over Streamable HTTP, localhost only, with an access key | ✅ Done |
 | Remote HTTP with MCP authorization (OAuth) | Planned |
-| Meshery API client | Planned |
-| MCP tools | Placeholders (return "not implemented") |
+| Meshery API client | In progress: models, components, relationships |
+| MCP tools | `list_models`, `get_model`, `search_components` and `list_relationships` work; the others return "not implemented" |
 | MCP resources and prompts | Planned |
 
 ### Planned scope
@@ -74,10 +74,10 @@ These will be exposed through MCP's three building blocks:
 │ internal/auth           attaches the caller's token per call │
 │ internal/mcp-server     MCP server over stdio or HTTP        │
 │                                                              │
-│ internal/tools          MCP tools          (placeholders)    │
+│ internal/tools          MCP tools          (in progress)     │
 │ internal/resources      MCP resources      (planned)         │
 │ internal/prompts        MCP prompts        (planned)         │
-│ internal/meshery        Meshery API client (stubbed)         │
+│ internal/meshery        Meshery API client (in progress)     │
 │                                                              │
 │ logs go to stderr; stdout is reserved for the protocol       │
 └──────────────────────────────────────────────────────────────┘
@@ -152,6 +152,7 @@ The server works with no configuration if Meshery runs at `http://localhost:9081
 | `MESHERY_MCP_ACCESS_KEY` | *(none)* | HTTP only, required: the bearer token clients must send. Environment only |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
 | `LOG_FORMAT` | `text` | `text` for development, `json` for log collectors |
+| `MESHERY_MCP_TOOLSETS` | *(all)* | Comma-separated toolsets to expose (`components`, `connections`, `designs`, `environments`, `models`, `relationships`, `clusters`); also `--toolsets` |
 
 To use a config file instead:
 
@@ -176,6 +177,12 @@ This prints a startup line to stderr, then serves MCP over stdin/stdout until st
 time="..." level=info msg="starting meshery-mcp-server version=... commit=... meshery_url=http://localhost:9081 token_configured=false transport=stdio" app=meshery-mcp-server
 ```
 
+To print the version and exit, without loading any configuration:
+
+```sh
+./bin/meshery-mcp-server --version   # meshery-mcp-server v0.0.0-unknown (commit ...)
+```
+
 To serve Streamable HTTP on localhost instead:
 
 ```sh
@@ -191,12 +198,12 @@ Clients must send `Authorization: Bearer $MESHERY_MCP_ACCESS_KEY`. To call the t
 make docker-run
 ```
 
-This builds the image and runs it over stdio. Inside a container, `localhost` refers to the container itself, so `make docker-run` points the server at `http://host.docker.internal:9081` by default. Override it with `DOCKER_MESHERY_SERVER_URL`. `MESHERY_API_TOKEN` is forwarded from your shell.
+This builds the image and runs it over stdio. Inside a container, `localhost` refers to the container itself, so `make docker-run` points the server at `http://host.docker.internal:9081` by default. Override it with `DOCKER_MESHERY_SERVER_URL`. `MESHERY_API_TOKEN`, `MESHERY_MCP_TOOLSETS`, `LOG_LEVEL`, and `LOG_FORMAT` are forwarded from your shell.
 
 ### 5. Connect an MCP client
 
 > [!NOTE]
-> The tools are placeholders for now: every call returns a "not implemented" error, and their descriptions say so.
+> Only `list_models`, `get_model`, `search_components` and `list_relationships` work for now. Every other tool returns a "not implemented" error, and its description says so.
 
 MCP clients start the server themselves. For example, in Claude Desktop's configuration:
 

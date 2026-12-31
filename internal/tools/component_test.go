@@ -5,6 +5,8 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
 	modelv1beta1 "github.com/meshery/schemas/models/v1beta1/model"
 	componentv1beta3 "github.com/meshery/schemas/models/v1beta3/component"
 )
@@ -47,14 +49,19 @@ func TestComponentSummary(t *testing.T) {
 func TestSearchComponents(t *testing.T) {
 	errBoom := errors.New("boom")
 
-	t.Run("empty query skips the registry", func(t *testing.T) {
-		fake := &fakeRegistry{}
-		h := &componentHandler{registry: fake}
+	t.Run("empty query and filters skip the registry", func(t *testing.T) {
+		for _, in := range []SearchComponentsIn{
+			{},
+			{Query: "   ", Kind: " ", Model: "\t"},
+		} {
+			fake := &fakeRegistry{}
+			h := &componentHandler{registry: fake}
 
-		_, _, err := h.searchComponents(context.Background(), nil, SearchComponentsIn{})
-		wantError(t, err, ErrRequiredArgumentCode, `"query"`)
-		if fake.calls != 0 {
-			t.Errorf("registry calls = %d, want 0", fake.calls)
+			_, _, err := h.searchComponents(context.Background(), nil, in)
+			wantError(t, err, ErrRequiredArgumentCode, "query", "kind", "model")
+			if fake.calls != 0 {
+				t.Errorf("registry calls = %d, want 0", fake.calls)
+			}
 		}
 	})
 
@@ -70,17 +77,73 @@ func TestSearchComponents(t *testing.T) {
 		}
 	})
 
-	t.Run("passes filters through and maps results", func(t *testing.T) {
+	t.Run("allows browsing by model or kind without query via MCP CallTool", func(t *testing.T) {
+		for _, tc := range []struct {
+			name      string
+			args      map[string]any
+			wantKind  string
+			wantModel string
+			wantPage  int
+			wantSize  int
+		}{
+			{
+				name:      "model only",
+				args:      map[string]any{"model": "kubernetes"},
+				wantModel: "kubernetes",
+				wantPage:  1,
+				wantSize:  defaultPageSize,
+			},
+			{
+				name:     "kind only",
+				args:     map[string]any{"kind": "Deployment"},
+				wantKind: "Deployment",
+				wantPage: 1,
+				wantSize: defaultPageSize,
+			},
+			{
+				name:      "kind and model with paging",
+				args:      map[string]any{"kind": "Pod", "model": "kubernetes", "page": 2, "page_size": 10},
+				wantKind:  "Pod",
+				wantModel: "kubernetes",
+				wantPage:  2,
+				wantSize:  10,
+			},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				fake := &fakeRegistry{components: []componentv1beta3.ComponentDefinition{podDefinition(t)}}
+				cs := connect(t, fake, protocolVersions[0])
+
+				res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{
+					Name:      "search_components",
+					Arguments: tc.args,
+				})
+				if err != nil {
+					t.Fatalf("CallTool returned a protocol error: %v", err)
+				}
+				if res.IsError {
+					t.Fatalf("CallTool returned tool error: %+v", res.Content)
+				}
+				if fake.gotQuery != "" || fake.gotKind != tc.wantKind || fake.gotModel != tc.wantModel ||
+					fake.gotPage != tc.wantPage || fake.gotPageSize != tc.wantSize {
+					t.Errorf("registry got query=%q kind=%q model=%q page=%d size=%d",
+						fake.gotQuery, fake.gotKind, fake.gotModel, fake.gotPage, fake.gotPageSize)
+				}
+			})
+		}
+	})
+
+	t.Run("passes filters and paging through and maps results", func(t *testing.T) {
 		fake := &fakeRegistry{components: []componentv1beta3.ComponentDefinition{podDefinition(t)}}
 		h := &componentHandler{registry: fake}
 
-		in := SearchComponentsIn{Query: "pod", Kind: "Pod", Model: "kubernetes"}
+		in := SearchComponentsIn{Query: "pod", Kind: "Pod", Model: "kubernetes", Page: 2, PageSize: 10}
 		_, out, err := h.searchComponents(context.Background(), nil, in)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if fake.gotQuery != "pod" || fake.gotKind != "Pod" || fake.gotModel != "kubernetes" {
-			t.Errorf("registry got query=%q kind=%q model=%q", fake.gotQuery, fake.gotKind, fake.gotModel)
+		if fake.gotQuery != "pod" || fake.gotKind != "Pod" || fake.gotModel != "kubernetes" || fake.gotPage != 2 || fake.gotPageSize != 10 {
+			t.Errorf("registry got query=%q kind=%q model=%q page=%d pageSize=%d",
+				fake.gotQuery, fake.gotKind, fake.gotModel, fake.gotPage, fake.gotPageSize)
 		}
 		if len(out.Components) != 1 || out.Components[0].ID != componentID {
 			t.Errorf("Components = %+v, want the mapped pod", out.Components)
@@ -98,12 +161,33 @@ func TestSearchComponents(t *testing.T) {
 func TestGetComponent(t *testing.T) {
 	errBoom := errors.New("boom")
 
-	t.Run("empty id skips the registry", func(t *testing.T) {
-		fake := &fakeRegistry{}
-		h := &componentHandler{registry: fake}
+	t.Run("empty or whitespace id skips the registry", func(t *testing.T) {
+		for _, in := range []GetComponentIn{{}, {ID: "   "}, {ID: " \t\n"}} {
+			fake := &fakeRegistry{}
+			h := &componentHandler{registry: fake}
 
-		_, _, err := h.getComponent(context.Background(), nil, GetComponentIn{})
-		wantError(t, err, ErrRequiredArgumentCode, `"id"`)
+			_, _, err := h.getComponent(context.Background(), nil, in)
+			wantError(t, err, ErrRequiredArgumentCode, `"id"`)
+			if fake.calls != 0 {
+				t.Errorf("registry calls = %d for id=%q, want 0", fake.calls, in.ID)
+			}
+		}
+	})
+
+	t.Run("rejects whitespace id via MCP CallTool", func(t *testing.T) {
+		fake := &fakeRegistry{}
+		cs := connect(t, fake, protocolVersions[0])
+
+		res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{
+			Name:      "get_component",
+			Arguments: map[string]any{"id": "   "},
+		})
+		if err != nil {
+			t.Fatalf("CallTool returned a protocol error: %v", err)
+		}
+		if !res.IsError {
+			t.Fatalf("expected tool error for whitespace id, got %+v", res.Content)
+		}
 		if fake.calls != 0 {
 			t.Errorf("registry calls = %d, want 0", fake.calls)
 		}
