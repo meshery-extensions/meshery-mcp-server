@@ -18,14 +18,19 @@ import (
 func TestValidateComponentConfig_ArgumentsAndErrors(t *testing.T) {
 	ctx := context.Background()
 
-	t.Run("empty id skips the registry", func(t *testing.T) {
-		fake := &fakeRegistry{}
-		h := &componentHandler{registry: fake}
+	t.Run("empty or whitespace id skips the registry", func(t *testing.T) {
+		for _, id := range []string{"", "   ", " \t\n"} {
+			fake := &fakeRegistry{}
+			h := &componentHandler{registry: fake}
 
-		_, _, err := h.validateComponentConfig(ctx, nil, ValidateComponentConfigIn{Configuration: map[string]any{}})
-		wantError(t, err, ErrRequiredArgumentCode, `"id"`)
-		if fake.calls != 0 {
-			t.Errorf("registry calls = %d, want 0", fake.calls)
+			_, _, err := h.validateComponentConfig(ctx, nil, ValidateComponentConfigIn{
+				ID:            id,
+				Configuration: map[string]any{},
+			})
+			wantError(t, err, ErrRequiredArgumentCode, `"id"`)
+			if fake.calls != 0 {
+				t.Errorf("registry calls = %d for id=%q, want 0", fake.calls, id)
+			}
 		}
 	})
 
