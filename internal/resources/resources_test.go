@@ -9,7 +9,7 @@ import (
 )
 
 func TestRegister_NilServer(t *testing.T) {
-	if _, err := Register(nil); err == nil {
+	if _, err := Register(nil, nil); err == nil {
 		t.Fatal("expected error for nil server")
 	}
 }
@@ -17,7 +17,7 @@ func TestRegister_NilServer(t *testing.T) {
 func TestRegister_ListsAndReadsResources(t *testing.T) {
 	ctx := context.Background()
 	s := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "0.0.1"}, nil)
-	uris, err := Register(s)
+	uris, err := Register(s, nil)
 	if err != nil {
 		t.Fatalf("Register: %v", err)
 	}

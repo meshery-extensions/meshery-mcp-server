@@ -3,15 +3,23 @@ package resources
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
+// Provider supplies live Meshery data for MCP resources.
+type Provider interface {
+	MeshSyncTopology(ctx context.Context) (json.RawMessage, error)
+	RuntimeHealth(ctx context.Context) (json.RawMessage, error)
+}
+
 type Resources struct{}
 
-// Register adds Meshery's MCP resource scaffolding to s and returns their URIs.
-func Register(s *mcp.Server) ([]string, error) {
+// Register adds Meshery's MCP resources to s and returns their URIs.
+// If p is nil, resources return an unavailable status payload.
+func Register(s *mcp.Server, p Provider) ([]string, error) {
 	if s == nil {
 		return nil, fmt.Errorf("resources: mcp server is required")
 	}
@@ -24,38 +32,36 @@ func Register(s *mcp.Server) ([]string, error) {
 			res: &mcp.Resource{
 				URI:         "meshery://meshsync/topology",
 				Name:        "meshsync_topology",
-				Description: "Unavailable yet: MeshSync topology resource reads are not wired to the Meshery API.",
+				Description: "MeshSync discovered cluster topology resources from Meshery.",
 				MIMEType:    "application/json",
 			},
-			handler: func(_ context.Context, req *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
-				return &mcp.ReadResourceResult{
-					Contents: []*mcp.ResourceContents{
-						{
-							URI:      req.Params.URI,
-							MIMEType: "application/json",
-							Text:     `{"status":"unavailable","reason":"MeshSync API client not wired yet"}`,
-						},
-					},
-				}, nil
+			handler: func(ctx context.Context, req *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
+				if p == nil {
+					return unavailable(req.Params.URI, "MeshSync API client not wired yet"), nil
+				}
+				raw, err := p.MeshSyncTopology(ctx)
+				if err != nil {
+					return nil, err
+				}
+				return jsonResult(req.Params.URI, raw), nil
 			},
 		},
 		{
 			res: &mcp.Resource{
 				URI:         "meshery://runtime/health",
 				Name:        "runtime_health",
-				Description: "Unavailable yet: runtime health resource reads are not wired to the Meshery API.",
+				Description: "Meshery Server runtime health and version status.",
 				MIMEType:    "application/json",
 			},
-			handler: func(_ context.Context, req *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
-				return &mcp.ReadResourceResult{
-					Contents: []*mcp.ResourceContents{
-						{
-							URI:      req.Params.URI,
-							MIMEType: "application/json",
-							Text:     `{"status":"unavailable","reason":"Meshery health API client not wired yet"}`,
-						},
-					},
-				}, nil
+			handler: func(ctx context.Context, req *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
+				if p == nil {
+					return unavailable(req.Params.URI, "Meshery health API client not wired yet"), nil
+				}
+				raw, err := p.RuntimeHealth(ctx)
+				if err != nil {
+					return nil, err
+				}
+				return jsonResult(req.Params.URI, raw), nil
 			},
 		},
 	}
@@ -66,4 +72,28 @@ func Register(s *mcp.Server) ([]string, error) {
 		uris = append(uris, d.res.URI)
 	}
 	return uris, nil
+}
+
+func jsonResult(uri string, raw json.RawMessage) *mcp.ReadResourceResult {
+	return &mcp.ReadResourceResult{
+		Contents: []*mcp.ResourceContents{
+			{
+				URI:      uri,
+				MIMEType: "application/json",
+				Text:     string(raw),
+			},
+		},
+	}
+}
+
+func unavailable(uri, reason string) *mcp.ReadResourceResult {
+	return &mcp.ReadResourceResult{
+		Contents: []*mcp.ResourceContents{
+			{
+				URI:      uri,
+				MIMEType: "application/json",
+				Text:     fmt.Sprintf(`{"status":"unavailable","reason":%q}`, reason),
+			},
+		},
+	}
 }

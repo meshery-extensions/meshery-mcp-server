@@ -50,7 +50,11 @@ func newServer(opts Options) (*mcp.Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	resourceURIs, err := resources.Register(server)
+	var resourceProvider resources.Provider
+	if p, ok := opts.Registry.(resources.Provider); ok {
+		resourceProvider = p
+	}
+	resourceURIs, err := resources.Register(server, resourceProvider)
 	if err != nil {
 		return nil, err
 	}
