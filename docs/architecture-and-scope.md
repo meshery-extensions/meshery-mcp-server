@@ -2,7 +2,7 @@
 
 ## 1. Scope Alignment with Meshery API Constraints (#57)
 - Tools whose Meshery backend endpoints are not yet wired carry `notImplementedNote` in their MCP tool description so clients do not rely on stubbed responses.
-- Toolsets currently defined in `internal/tools/` are `components`, `connections`, `designs`, `environments`, `models`, `relationships`, and `clusters` (see `ValidToolsets`); most of their tools are still stubs, and only `list_models`/`get_model` are documented as working in the README. There is no `performance` toolset yet.
+- Toolsets currently defined in `internal/tools/` are `components`, `connections`, `designs`, `environments`, `models`, `relationships`, and `clusters` (see `ValidToolsets`); most of their tools are still stubs, and only `list_models`, `get_model`, `list_relationships`, and `search_components` are documented as working in the README. There is no `performance` toolset yet.
 
 ## 2. Authentication and Single-Instance Configuration (Multi-Instance Not Yet Implemented, #13)
 - Meshery Instance Targeting: Configure `MESHERY_SERVER_URL` (or `meshery.url` in the config file) and `MESHERY_API_TOKEN` (environment only, never the config file); neither has a CLI flag, and there is currently one target per process. See [config.md](config.md).
