@@ -94,7 +94,7 @@ func (h *componentHandler) searchComponents(ctx context.Context, _ *mcp.CallTool
 var getComponentTool = &mcp.Tool{
 	Name:        "get_component",
 	Title:       "Get component",
-	Description: "Get a component's details, including the JSON Schema of its configuration. " + notImplementedNote,
+	Description: "Get a component's details, including the JSON Schema of its configuration.",
 	Annotations: readOnly(),
 }
 

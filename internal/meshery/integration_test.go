@@ -83,3 +83,29 @@ func TestIntegration_SearchComponents(t *testing.T) {
 		}
 	}
 }
+
+func TestIntegration_GetComponent(t *testing.T) {
+	r, ctx := integrationRegistry(t)
+	const kind = "Deployment"
+	const model = "kubernetes"
+
+	components, err := r.SearchComponents(ctx, "", kind, model, 1, 5)
+	if err != nil {
+		t.Fatalf("SearchComponents against real Meshery: %v", err)
+	}
+	if len(components) == 0 {
+		t.Fatalf("SearchComponents returned no components for kind %q in model %q; is the Meshery registry seeded?", kind, model)
+	}
+	// Round-trip: a searched component must be fetchable by ID with its schema.
+	id := components[0].ID.String()
+	got, err := r.GetComponent(ctx, id)
+	if err != nil {
+		t.Fatalf("GetComponent(%q): %v", id, err)
+	}
+	if got.ID.String() != id {
+		t.Fatalf("GetComponent returned ID %q, want %q", got.ID.String(), id)
+	}
+	if got.Component.Schema == "" {
+		t.Fatal("GetComponent returned an empty configuration schema; trim must not be set")
+	}
+}

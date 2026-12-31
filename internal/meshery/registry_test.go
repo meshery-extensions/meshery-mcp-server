@@ -14,10 +14,6 @@ func TestRegistry_NotImplemented(t *testing.T) {
 	ctx := context.Background()
 
 	calls := map[string]func() error{
-		"GetComponent": func() error {
-			_, err := r.GetComponent(ctx, "c1")
-			return err
-		},
 		"ListDesigns": func() error {
 			_, err := r.ListDesigns(ctx, "", 1, 25)
 			return err
