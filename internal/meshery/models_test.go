@@ -70,7 +70,7 @@ func TestListModels_Errors(t *testing.T) {
 		}, "asks for a login"},
 		{"server error", func(w http.ResponseWriter, _ *http.Request) {
 			http.Error(w, "database is locked", http.StatusInternalServerError)
-		}, "HTTP 500 Internal Server Error"},
+		}, "HTTP 500: database is locked"},
 		{"not JSON", func(w http.ResponseWriter, _ *http.Request) {
 			_, _ = w.Write([]byte("<html>"))
 		}, "invalid reply"},

@@ -45,16 +45,34 @@ type Backoff struct {
 }
 
 // Delay returns the delay before the given retry attempt: exponential
-// (base * 2^attempt) plus jitter in [0, base), capped at Cap.
+// (base * 2^attempt) plus jitter in [0, base), capped at Cap when Cap is
+// positive. A zero or negative Cap means no cap.
 func (b Backoff) Delay(attempt int) time.Duration {
+	if b.Base <= 0 {
+		return 0
+	}
+	if attempt < 0 {
+		attempt = 0
+	}
 	delay := b.Base
 	for i := 0; i < attempt; i++ {
+		if b.Cap > 0 && delay >= b.Cap {
+			delay = b.Cap
+			break
+		}
+		if delay > 1<<62 {
+			delay = 1 << 62
+			break
+		}
 		delay *= 2
 	}
 	//nolint:gosec // G404: jitter for backoff does not require cryptographic randomness
 	jitter := time.Duration(rand.Float64() * float64(b.Base))
 	total := delay + jitter
-	if total > b.Cap {
+	if total < delay {
+		total = delay
+	}
+	if b.Cap > 0 && total > b.Cap {
 		total = b.Cap
 	}
 	return total

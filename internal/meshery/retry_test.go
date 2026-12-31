@@ -79,4 +79,13 @@ func TestBackoff(t *testing.T) {
 	if len(same) < 2 {
 		t.Errorf("expected jittered delays to vary, got %v", same)
 	}
+
+	// A zero Cap means no cap, not zero delay.
+	uncapped := Backoff{Base: 100 * time.Millisecond}
+	if d := uncapped.Delay(0); d < uncapped.Base {
+		t.Errorf("uncapped Delay(0) = %v, want at least %v", d, uncapped.Base)
+	}
+	if d := uncapped.Delay(3); d < 8*uncapped.Base {
+		t.Errorf("uncapped Delay(3) = %v, want at least %v", d, 8*uncapped.Base)
+	}
 }

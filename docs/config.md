@@ -261,6 +261,16 @@ Configuration problems and HTTP listen failures stop the server at startup; a sl
 
 Logs and error messages never include the token, the access key, or any password embedded in the URL: the startup line logs the URL with the password replaced by `xxxxx`.
 
+### Meshery API requests
+
+`internal/meshery` turns Meshery HTTP responses into typed errors and retries only transient read failures:
+
+- `401`, or a redirect to a login page, reports that Meshery asks for a login and is not retried.
+- `403` returns `ErrInsufficientScope`, including the missing scope when Meshery reports one in the response body. It is not retried.
+- `429` and `503` are retried up to three times for `GET` requests; writes are never retried. The client honors `Retry-After` (delta seconds or an HTTP date) when present; otherwise it uses exponential backoff with jitter starting at 200 ms and capped at 8 s. Cancelling the request context stops the wait immediately. If retries are exhausted, the response is returned as an `APIError`.
+- Other non-2xx responses return an `APIError` carrying the status, method, path without query, server diagnostic fields, and token-redacted text. `errors.Is` classifies `400`/`422` as validation, `404` as not found, `409` as conflict, and `5xx` as a server error.
+- `Ping` reads at most 1 MiB from `/api/system/version`, reports connection failures as `ConnectError`, and redacts any password embedded in `MESHERY_SERVER_URL`.
+
 Error codes follow Meshery's conventions (`meshery-mcp-server-<number>`).
 
 ## For contributors
