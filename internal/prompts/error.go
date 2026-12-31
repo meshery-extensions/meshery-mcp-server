@@ -7,8 +7,8 @@ import (
 )
 
 const (
-	ErrServerRequiredCode   = "replace_me"
-	ErrRequiredArgumentCode = "replace_me"
+	ErrServerRequiredCode   = "meshery-mcp-server-1041"
+	ErrRequiredArgumentCode = "meshery-mcp-server-1042"
 )
 
 // ErrServerRequired is returned when Register is called with a nil MCP server.
