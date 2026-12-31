@@ -257,7 +257,7 @@ func TestTools_List(t *testing.T) {
 				if tool.Annotations == nil || !tool.Annotations.ReadOnlyHint {
 					t.Errorf("%s: want ReadOnlyHint true", tool.Name)
 				}
-				if tool.Name != "list_models" && tool.Name != "get_model" && !strings.Contains(tool.Description, notImplementedNote) {
+				if tool.Name != "list_models" && tool.Name != "get_model" && tool.Name != "list_relationships" && !strings.Contains(tool.Description, notImplementedNote) {
 					t.Errorf("%s: description does not say the tool is not implemented", tool.Name)
 				}
 
