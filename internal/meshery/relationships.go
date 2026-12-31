@@ -2,7 +2,6 @@ package meshery
 
 import (
 	"context"
-	"fmt"
 	"net/url"
 	"strconv"
 
@@ -24,10 +23,11 @@ func (r *Relationships) ListRelationships(ctx context.Context, filter tools.Rela
 	endpoint := relationshipsPath
 	if filter.Model != "" {
 		// Meshery reads the model only from the path. It ignores a query parameter.
-		if filter.Model == "." || filter.Model == ".." {
-			return nil, fmt.Errorf("%q is not a model name", filter.Model)
+		name, err := pathSegment(filter.Model, "model name")
+		if err != nil {
+			return nil, err
 		}
-		endpoint = modelsPath + "/" + url.PathEscape(filter.Model) + "/relationships"
+		endpoint = modelsPath + "/" + name + "/relationships"
 	}
 
 	query := url.Values{
