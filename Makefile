@@ -37,6 +37,11 @@ lint:
 test:
 	go test ./...
 
+.PHONY: integration-test
+## Run integration tests against a real Meshery (needs MESHERY_API_TOKEN).
+integration-test:
+	go test -tags integration -run TestIntegration -count=1 ./internal/meshery/
+
 .PHONY: coverage
 ## Run unit tests with the race detector and write coverage.txt.
 coverage:
