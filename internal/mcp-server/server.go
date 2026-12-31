@@ -7,8 +7,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/meshery-extensions/meshery-mcp-server/internal/resources"
 	"github.com/meshery-extensions/meshery-mcp-server/internal/prompts"
+	"github.com/meshery-extensions/meshery-mcp-server/internal/resources"
 	"github.com/meshery-extensions/meshery-mcp-server/internal/tools"
 )
 
@@ -62,8 +62,6 @@ func newServer(opts Options) (*mcp.Server, error) {
 		opts.Logger.Info("registered capabilities",
 			"tools", toolNames,
 			"resources", resourceURIs,
-			"prompts", []string{},
-			"resources", []string{},
 			"prompts", promptNames,
 		)
 	}

@@ -176,15 +176,20 @@ func TestNewServer_LogsCapabilities(t *testing.T) {
 		if !slices.Equal(entry.Tools, want) {
 			t.Errorf("tools = %v, want %v", entry.Tools, want)
 		}
-		if entry.Resources == nil || entry.Prompts == nil {
-			t.Errorf("want resources and prompts listed (empty), got %v and %v", entry.Resources, entry.Prompts)
+		wantResources := []string{"meshery://meshsync/topology", "meshery://runtime/health"}
+		if !slices.Equal(entry.Resources, wantResources) {
+			t.Errorf("resources = %v, want %v", entry.Resources, wantResources)
+		}
+		wantPrompts := []string{"design_infrastructure", "troubleshoot_workload"}
+		if !slices.Equal(entry.Prompts, wantPrompts) {
+			t.Errorf("prompts = %v, want %v", entry.Prompts, wantPrompts)
 		}
 		return
 	}
 	t.Fatalf("no \"registered capabilities\" line in log output:\n%s", buf.String())
 }
 
-func TestCapabilities_OnlyTools(t *testing.T) {
+func TestCapabilities_RegisteredOnly(t *testing.T) {
 	for _, version := range protocolVersions {
 		t.Run(version, func(t *testing.T) {
 			// A 2026-07-28 client reads capabilities from server/discover and
@@ -196,7 +201,8 @@ func TestCapabilities_OnlyTools(t *testing.T) {
 			if res == nil || res.Capabilities == nil {
 				t.Fatal("no capabilities in the result")
 			}
-			// Compare what is sent on the wire: only the tools capability.
+			// Compare what is sent on the wire: only the capabilities that
+			// have registered handlers, not logging.
 			b, err := json.Marshal(res.Capabilities)
 			if err != nil {
 				t.Fatal(err)
@@ -206,10 +212,8 @@ func TestCapabilities_OnlyTools(t *testing.T) {
 				t.Fatal(err)
 			}
 			keys := slices.Sorted(maps.Keys(got))
-			if !slices.Equal(keys, []string{"resources", "tools"}) {
-				t.Errorf("capabilities = %s, want resources and tools", b)
-			if !slices.Equal(keys, []string{"prompts", "tools"}) {
-				t.Errorf("capabilities = %s, want prompts and tools", b)
+			if !slices.Equal(keys, []string{"prompts", "resources", "tools"}) {
+				t.Errorf("capabilities = %s, want prompts, resources and tools", b)
 			}
 		})
 	}
