@@ -228,6 +228,31 @@ func TestTools_List(t *testing.T) {
 		"get_model":                 {"id"},
 		"list_relationships":        nil,
 	}
+	// Expected annotations per tool. Every tool is read-only except the
+	// cluster connection tools, which change connection state:
+	// connect_cluster is additive and idempotent, disconnect_cluster is
+	// idempotent with DestructiveHint left at its default (true, i.e. nil).
+	type wantAnnotations struct {
+		readOnly    bool
+		idempotent  bool
+		destructive *bool
+	}
+	wantAnnotation := map[string]wantAnnotations{
+		"search_components":         {readOnly: true},
+		"get_component":             {readOnly: true},
+		"validate_component_config": {readOnly: true},
+		"get_cluster":               {readOnly: true},
+		"connect_cluster":           {idempotent: true, destructive: new(bool)},
+		"disconnect_cluster":        {idempotent: true},
+		"get_cluster_resources":     {readOnly: true},
+		"get_cluster_nodes":         {readOnly: true},
+		"list_connections":          {readOnly: true},
+		"list_designs":              {readOnly: true},
+		"list_environments":         {readOnly: true},
+		"list_models":               {readOnly: true},
+		"get_model":                 {readOnly: true},
+		"list_relationships":        {readOnly: true},
+	}
 	implemented := []string{"list_models", "get_model", "list_relationships", "search_components", "get_component", "validate_component_config"}
 	var want []string
 	for name := range wantRequired {
@@ -248,8 +273,23 @@ func TestTools_List(t *testing.T) {
 			for _, tool := range res.Tools {
 				got = append(got, tool.Name)
 
-				if tool.Annotations == nil || !tool.Annotations.ReadOnlyHint {
-					t.Errorf("%s: want ReadOnlyHint true", tool.Name)
+				wantAnn, ok := wantAnnotation[tool.Name]
+				if !ok {
+					t.Errorf("%s: no expected annotations recorded", tool.Name)
+				} else if tool.Annotations == nil {
+					t.Errorf("%s: want annotations %+v, got nil", tool.Name, wantAnn)
+				} else {
+					got := tool.Annotations
+					if got.ReadOnlyHint != wantAnn.readOnly {
+						t.Errorf("%s: ReadOnlyHint = %t, want %t", tool.Name, got.ReadOnlyHint, wantAnn.readOnly)
+					}
+					if got.IdempotentHint != wantAnn.idempotent {
+						t.Errorf("%s: IdempotentHint = %t, want %t", tool.Name, got.IdempotentHint, wantAnn.idempotent)
+					}
+					if (got.DestructiveHint == nil) != (wantAnn.destructive == nil) ||
+						(got.DestructiveHint != nil && wantAnn.destructive != nil && *got.DestructiveHint != *wantAnn.destructive) {
+						t.Errorf("%s: DestructiveHint = %v, want %v", tool.Name, got.DestructiveHint, wantAnn.destructive)
+					}
 				}
 				placeholder := strings.Contains(tool.Description, notImplementedNote)
 				if placeholder == slices.Contains(implemented, tool.Name) {
