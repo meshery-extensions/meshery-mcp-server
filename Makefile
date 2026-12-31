@@ -37,6 +37,11 @@ lint:
 test:
 	go test ./...
 
+.PHONY: integration-test
+## Run integration tests against a real Meshery (needs MESHERY_API_TOKEN).
+integration-test:
+	go test -tags integration -run TestIntegration -count=1 ./internal/meshery/
+
 .PHONY: coverage
 ## Run unit tests with the race detector and write coverage.txt.
 coverage:
@@ -81,4 +86,7 @@ docker-run: docker-build
 		--add-host=host.docker.internal:host-gateway \
 		-e MESHERY_SERVER_URL=$(DOCKER_MESHERY_SERVER_URL) \
 		-e MESHERY_API_TOKEN \
+		-e MESHERY_MCP_TOOLSETS \
+		-e LOG_LEVEL \
+		-e LOG_FORMAT \
 		$(DOCKER_IMAGE):$(GIT_VERSION) $(ARGS)

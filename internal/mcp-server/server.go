@@ -7,6 +7,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/meshery-extensions/meshery-mcp-server/internal/prompts"
 	"github.com/meshery-extensions/meshery-mcp-server/internal/tools"
 )
 
@@ -20,6 +21,8 @@ type Options struct {
 	Version  string
 	Logger   *slog.Logger
 	Registry tools.Registry
+	// Toolsets restricts which MCP toolsets are registered; empty means all.
+	Toolsets []string
 	// Credentials is optional; nil means requests carry no credentials.
 	Credentials CredentialsFunc
 }
@@ -38,17 +41,19 @@ func newServer(opts Options) (*mcp.Server, error) {
 	if opts.Credentials != nil {
 		server.AddReceivingMiddleware(credentialsMiddleware(opts.Credentials))
 	}
-	toolNames, err := tools.Register(server, opts.Registry)
+	toolNames, err := tools.RegisterToolsets(server, opts.Registry, opts.Toolsets)
+	if err != nil {
+		return nil, err
+	}
+	promptNames, err := prompts.Register(server)
 	if err != nil {
 		return nil, err
 	}
 	if opts.Logger != nil {
-		// Resources and prompts are listed so the line keeps one shape once
-		// they exist; nothing registers them yet.
 		opts.Logger.Info("registered capabilities",
 			"tools", toolNames,
 			"resources", []string{},
-			"prompts", []string{},
+			"prompts", promptNames,
 		)
 	}
 	return server, nil

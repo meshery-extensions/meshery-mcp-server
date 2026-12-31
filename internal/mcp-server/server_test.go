@@ -27,6 +27,41 @@ func (f *fakeRegistry) ListDesigns(_ context.Context, _ string, _, _ int) ([]too
 	return nil, nil
 }
 
+var _ tools.ClusterRegistry = (*fakeRegistry)(nil)
+
+func (f *fakeRegistry) ListConnections(_ context.Context, _ string, _, _ int) ([]tools.ConnectionSummary, error) {
+	return nil, nil
+}
+
+func (f *fakeRegistry) GetCluster(ctx context.Context, _ string) (tools.ClusterSummary, error) {
+	f.record(ctx)
+	return tools.ClusterSummary{}, nil
+}
+
+func (f *fakeRegistry) ConnectCluster(ctx context.Context, _ string) (tools.ClusterSummary, error) {
+	f.record(ctx)
+	return tools.ClusterSummary{}, nil
+}
+
+func (f *fakeRegistry) DisconnectCluster(ctx context.Context, _ string) error {
+	f.record(ctx)
+	return nil
+}
+
+func (f *fakeRegistry) GetClusterResources(ctx context.Context, _ string) ([]string, error) {
+	f.record(ctx)
+	return nil, nil
+}
+
+func (f *fakeRegistry) GetClusterNodes(ctx context.Context, _ string) ([]string, error) {
+	f.record(ctx)
+	return nil, nil
+}
+
+func (f *fakeRegistry) ListEnvironments(_ context.Context, _ string, _, _ int) ([]tools.EnvironmentSummary, error) {
+	return nil, nil
+}
+
 // protocolVersions are the versions the server is tested with: 2026-07-28,
 // the current stateless revision, and 2025-11-25, the last revision with an
 // initialize handshake. The SDK serves both; serving the older one is
@@ -43,7 +78,7 @@ func (f *fakeRegistry) record(ctx context.Context) {
 	f.gotToken, f.gotOK = meshery.TokenFromContext(ctx)
 }
 
-func (f *fakeRegistry) SearchComponents(ctx context.Context, _, _, _ string) ([]componentv1beta3.ComponentDefinition, error) {
+func (f *fakeRegistry) SearchComponents(ctx context.Context, _, _, _ string, _, _ int) ([]componentv1beta3.ComponentDefinition, error) {
 	f.record(ctx)
 	return nil, nil
 }
@@ -63,7 +98,7 @@ func (f *fakeRegistry) GetModel(ctx context.Context, _ string) (modelv1beta1.Mod
 	return modelv1beta1.ModelDefinition{}, nil
 }
 
-func (f *fakeRegistry) ListRelationships(ctx context.Context, _ string) ([]relationshipv1alpha3.RelationshipDefinition, error) {
+func (f *fakeRegistry) ListRelationships(ctx context.Context, _ tools.RelationshipFilter, _, _ int) ([]relationshipv1alpha3.RelationshipDefinition, error) {
 	f.record(ctx)
 	return nil, nil
 }
@@ -137,7 +172,7 @@ func TestNewServer_LogsCapabilities(t *testing.T) {
 		if err := json.Unmarshal([]byte(line), &entry); err != nil || entry.Msg != "registered capabilities" {
 			continue
 		}
-		want := []string{"search_components", "get_component", "list_designs", "list_models", "get_model", "list_relationships"}
+		want := []string{"search_components", "get_component", "validate_component_config", "list_connections", "list_designs", "list_environments", "list_models", "get_model", "list_relationships", "get_cluster", "connect_cluster", "disconnect_cluster", "get_cluster_resources", "get_cluster_nodes"}
 		if !slices.Equal(entry.Tools, want) {
 			t.Errorf("tools = %v, want %v", entry.Tools, want)
 		}
@@ -171,8 +206,8 @@ func TestCapabilities_OnlyTools(t *testing.T) {
 				t.Fatal(err)
 			}
 			keys := slices.Sorted(maps.Keys(got))
-			if !slices.Equal(keys, []string{"tools"}) {
-				t.Errorf("capabilities = %s, want only tools", b)
+			if !slices.Equal(keys, []string{"prompts", "tools"}) {
+				t.Errorf("capabilities = %s, want prompts and tools", b)
 			}
 		})
 	}
@@ -240,4 +275,41 @@ func TestRunTransport_CleanShutdown(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestNewServer_ToolsetFiltering(t *testing.T) {
+	t.Run("exposes only selected toolsets", func(t *testing.T) {
+		cs, _, _ := start(t, Options{
+			Name:     "test",
+			Registry: &fakeRegistry{},
+			Toolsets: []string{"designs", "relationships"},
+		}, "2026-07-28")
+
+		res, err := cs.ListTools(context.Background(), nil)
+		if err != nil {
+			t.Fatalf("ListTools: %v", err)
+		}
+		var got []string
+		for _, tool := range res.Tools {
+			got = append(got, tool.Name)
+		}
+		slices.Sort(got)
+		want := []string{"list_designs", "list_relationships"}
+		if !slices.Equal(got, want) {
+			t.Errorf("tools = %v, want %v", got, want)
+		}
+
+		if _, err := cs.CallTool(context.Background(), &mcp.CallToolParams{
+			Name:      "get_model",
+			Arguments: map[string]any{"id": "m1"},
+		}); err == nil {
+			t.Fatal("expected disabled tool get_model to be rejected")
+		}
+	})
+
+	t.Run("rejects unknown toolset", func(t *testing.T) {
+		if _, err := newServer(Options{Name: "test", Registry: &fakeRegistry{}, Toolsets: []string{"bogus"}}); err == nil {
+			t.Fatal("want error for unknown toolset, got nil")
+		}
+	})
 }
