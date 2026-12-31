@@ -27,7 +27,7 @@ It is an official [Meshery Extension](https://meshery.io/extensions), written in
 ## Project status
 
 > [!NOTE]
-> **Early development.** The MCP server runs over stdio and over Streamable HTTP on localhost, and `list_models`, `get_model` and `list_relationships` read the registry of a Meshery server. The other tools are placeholders that return a "not implemented" error.
+> **Early development.** The MCP server runs over stdio and over Streamable HTTP on localhost, and `list_models`, `get_model`, `search_components` and `list_relationships` read the registry of a Meshery server. The other tools are placeholders that return a "not implemented" error.
 
 | Area | Status |
 |---|---|
@@ -36,8 +36,8 @@ It is an official [Meshery Extension](https://meshery.io/extensions), written in
 | MCP server over stdio | ✅ Done |
 | MCP server over Streamable HTTP, localhost only, with an access key | ✅ Done |
 | Remote HTTP with MCP authorization (OAuth) | Planned |
-| Meshery API client | In progress: models |
-| MCP tools | `list_models`, `get_model` and `list_relationships` work; the others return "not implemented" |
+| Meshery API client | In progress: models, components, relationships |
+| MCP tools | `list_models`, `get_model`, `search_components` and `list_relationships` work; the others return "not implemented" |
 | MCP resources and prompts | Planned |
 
 ### Planned scope
@@ -203,7 +203,7 @@ This builds the image and runs it over stdio. Inside a container, `localhost` re
 ### 5. Connect an MCP client
 
 > [!NOTE]
-> Only `list_models`, `get_model` and `list_relationships` work for now. Every other tool returns a "not implemented" error, and its description says so.
+> Only `list_models`, `get_model`, `search_components` and `list_relationships` work for now. Every other tool returns a "not implemented" error, and its description says so.
 
 MCP clients start the server themselves. For example, in Claude Desktop's configuration:
 

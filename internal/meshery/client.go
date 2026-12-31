@@ -84,6 +84,15 @@ func (c *Client) getJSON(ctx context.Context, endpoint string, query url.Values,
 	return nil
 }
 
+// pathSegment escapes s for use as one segment of a URL path. A dot segment
+// would lead to another endpoint, so it is an error; what says what s should be.
+func pathSegment(s, what string) (string, error) {
+	if s == "." || s == ".." {
+		return "", fmt.Errorf("%q is not a %s", s, what)
+	}
+	return url.PathEscape(s), nil
+}
+
 func isRedirect(resp *http.Response) bool {
 	return resp.StatusCode >= http.StatusMultipleChoices && resp.StatusCode < http.StatusBadRequest
 }
