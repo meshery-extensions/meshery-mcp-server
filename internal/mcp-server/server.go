@@ -7,6 +7,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/meshery-extensions/meshery-mcp-server/internal/resources"
 	"github.com/meshery-extensions/meshery-mcp-server/internal/prompts"
 	"github.com/meshery-extensions/meshery-mcp-server/internal/tools"
 )
@@ -49,9 +50,19 @@ func newServer(opts Options) (*mcp.Server, error) {
 	if err != nil {
 		return nil, err
 	}
+	var resourceProvider resources.Provider
+	if p, ok := opts.Registry.(resources.Provider); ok {
+		resourceProvider = p
+	}
+	resourceURIs, err := resources.Register(server, resourceProvider)
+	if err != nil {
+		return nil, err
+	}
 	if opts.Logger != nil {
 		opts.Logger.Info("registered capabilities",
 			"tools", toolNames,
+			"resources", resourceURIs,
+			"prompts", []string{},
 			"resources", []string{},
 			"prompts", promptNames,
 		)
