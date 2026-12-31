@@ -228,7 +228,7 @@ func TestTools_List(t *testing.T) {
 		"get_model":                 {"id"},
 		"list_relationships":        nil,
 	}
-	implemented := []string{"list_models", "get_model", "list_relationships", "search_components"}
+	implemented := []string{"list_models", "get_model", "list_relationships", "search_components", "validate_component_config"}
 	var want []string
 	for name := range wantRequired {
 		want = append(want, name)

@@ -19,8 +19,7 @@ var validateComponentConfigTool = &mcp.Tool{
 	Name:  "validate_component_config",
 	Title: "Validate component configuration",
 	Description: "Validate a configuration against a component's JSON Schema and return JSON Pointer paths for failures. " +
-		"Unknown fields are allowed unless the schema forbids them, and validation does not check cross-component relationships or deployment readiness. " +
-		notImplementedNote,
+		"Unknown fields are allowed unless the schema forbids them, and validation does not check cross-component relationships or deployment readiness.",
 	Annotations: readOnly(),
 }
 
@@ -51,7 +50,7 @@ func (componentSchemaLoader) Load(string) (any, error) {
 }
 
 func (h *componentHandler) validateComponentConfig(ctx context.Context, _ *mcp.CallToolRequest, in ValidateComponentConfigIn) (*mcp.CallToolResult, ValidateComponentConfigOut, error) {
-	if in.ID == "" {
+	if strings.TrimSpace(in.ID) == "" {
 		return nil, ValidateComponentConfigOut{}, ErrRequiredArgument("id")
 	}
 	if in.Configuration == nil {
