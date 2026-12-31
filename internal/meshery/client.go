@@ -51,6 +51,7 @@ func (c *Client) getJSON(ctx context.Context, endpoint string, query url.Values,
 	if err != nil {
 		return err
 	}
+	//nolint:gosec // G125: path segments are escaped by pathSegment before reaching here.
 	u = u.JoinPath(endpoint)
 	u.RawQuery = query.Encode()
 
