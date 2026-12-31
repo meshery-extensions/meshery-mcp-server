@@ -71,12 +71,22 @@ var (
 	connectClusterTool = &mcp.Tool{
 		Name:        "connect_cluster",
 		Description: "Connect a Kubernetes cluster in Meshery. " + notImplementedNote,
-		Annotations: readOnly(),
+		// Connecting changes connection state, so this is not read-only.
+		// It is additive (not destructive) and idempotent.
+		Annotations: &mcp.ToolAnnotations{
+			DestructiveHint: new(bool),
+			IdempotentHint:  true,
+		},
 	}
 	disconnectClusterTool = &mcp.Tool{
 		Name:        "disconnect_cluster",
 		Description: "Disconnect a Kubernetes cluster in Meshery. " + notImplementedNote,
-		Annotations: readOnly(),
+		// Disconnecting changes connection state, so this is not read-only.
+		// DestructiveHint is left unset (default true) since it removes
+		// access to the cluster's resources; it is idempotent.
+		Annotations: &mcp.ToolAnnotations{
+			IdempotentHint: true,
+		},
 	}
 	getClusterResourcesTool = &mcp.Tool{
 		Name:        "get_cluster_resources",
