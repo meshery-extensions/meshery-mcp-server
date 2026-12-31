@@ -64,3 +64,22 @@ func TestIntegration_ListRelationships(t *testing.T) {
 		t.Fatal("ListRelationships returned none; is the Meshery registry seeded?")
 	}
 }
+
+func TestIntegration_SearchComponents(t *testing.T) {
+	r, ctx := integrationRegistry(t)
+	const kind = "Deployment"
+	const model = "kubernetes"
+
+	components, err := r.SearchComponents(ctx, "", kind, model, 1, 5)
+	if err != nil {
+		t.Fatalf("SearchComponents against real Meshery: %v", err)
+	}
+	if len(components) == 0 {
+		t.Fatalf("SearchComponents returned no components for kind %q in model %q; is the Meshery registry seeded?", kind, model)
+	}
+	for _, component := range components {
+		if gotKind, gotModel := component.Component.Kind, component.ModelReference.Name; gotKind != kind || gotModel != model {
+			t.Errorf("SearchComponents returned kind %q in model %q, want kind %q in model %q", gotKind, gotModel, kind, model)
+		}
+	}
+}
