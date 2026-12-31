@@ -2,6 +2,7 @@ package meshery
 
 import (
 	"context"
+	"errors"
 	"net/url"
 	"strconv"
 	"strings"
@@ -67,6 +68,15 @@ func (c *Components) list(ctx context.Context, endpoint string, params url.Value
 	return out.Components, nil
 }
 
-func (c *Components) GetComponent(_ context.Context, _ string) (componentv1beta3.ComponentDefinition, error) {
-	return componentv1beta3.ComponentDefinition{}, ErrNotImplemented("get_component")
+var errComponentNotFound = errors.New("no component has this ID")
+
+func (c *Components) GetComponent(ctx context.Context, id string) (componentv1beta3.ComponentDefinition, error) {
+	var out componentsPage
+	if err := c.client.getJSON(ctx, componentsPath, url.Values{"id": {id}}, &out); err != nil {
+		return componentv1beta3.ComponentDefinition{}, err
+	}
+	if len(out.Components) == 0 {
+		return componentv1beta3.ComponentDefinition{}, errComponentNotFound
+	}
+	return out.Components[0], nil
 }

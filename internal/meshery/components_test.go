@@ -2,8 +2,10 @@ package meshery
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -62,4 +64,48 @@ func TestSearchComponents_DotSegment(t *testing.T) {
 	if _, err := c.SearchComponents(context.Background(), "", "", "..", 1, 25); err == nil || err.Error() != `".." is not a model name` {
 		t.Errorf("model: err = %v", err)
 	}
+}
+
+func TestGetComponent(t *testing.T) {
+	const componentID = "5f4e2a1c-8d3b-4c6e-9a7f-1b2c3d4e5f60"
+	const body = `{"components":[{"displayName":"Deployment","component":{"kind":"Deployment","version":"apps/v1","schema":"{\"type\":\"object\"}"},` +
+		`"modelReference":{"name":"kubernetes","model":{"version":"v1.35.0"}}}]}`
+
+	t.Run("asks for the component by ID and keeps the schema", func(t *testing.T) {
+		var got string
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			got = r.RequestURI
+			_, _ = w.Write([]byte(body))
+		}))
+		t.Cleanup(srv.Close)
+
+		c := &Components{client: NewClient(srv.URL)}
+		component, err := c.GetComponent(context.Background(), componentID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := "/api/registry/components?id=" + componentID; got != want {
+			t.Errorf("request = %q, want %q", got, want)
+		}
+		if strings.Contains(got, "trim") {
+			t.Errorf("request = %q, must not ask Meshery to trim the schema", got)
+		}
+		if component.Component.Kind != "Deployment" || component.Component.Schema != `{"type":"object"}` ||
+			component.ModelReference.Model.Version != "v1.35.0" {
+			t.Errorf("component = %+v", component)
+		}
+	})
+
+	t.Run("no component with the ID", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte(`{"components":[]}`))
+		}))
+		t.Cleanup(srv.Close)
+
+		c := &Components{client: NewClient(srv.URL)}
+		_, err := c.GetComponent(context.Background(), componentID)
+		if !errors.Is(err, errComponentNotFound) {
+			t.Errorf("err = %v, want errComponentNotFound", err)
+		}
+	})
 }
