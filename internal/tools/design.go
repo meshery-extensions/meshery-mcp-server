@@ -47,7 +47,7 @@ type ListDesignsOut struct {
 
 var listDesignsTool = &mcp.Tool{
 	Name:        "list_designs",
-	Description: "List Meshery designs, optionally filtered by name. " + notImplementedNote,
+	Description: "List Meshery designs, optionally filtered by name.",
 	Annotations: readOnly(),
 }
 

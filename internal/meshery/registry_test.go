@@ -18,10 +18,6 @@ func TestRegistry_NotImplemented(t *testing.T) {
 			_, err := r.GetComponent(ctx, "c1")
 			return err
 		},
-		"ListDesigns": func() error {
-			_, err := r.ListDesigns(ctx, "", 1, 25)
-			return err
-		},
 	}
 	for name, call := range calls {
 		t.Run(name, func(t *testing.T) {

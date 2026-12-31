@@ -93,7 +93,7 @@ func (f *fakeRegistry) GetClusterNodes(_ context.Context, id string) ([]string, 
 	return nil, f.err
 }
 
-func (f *fakeRegistry) ListEnvironments(_ context.Context, search string, page, pageSize int) ([]EnvironmentSummary, error) {
+func (f *fakeRegistry) ListEnvironments(_ context.Context, _, search string, page, pageSize int) ([]EnvironmentSummary, error) {
 	f.calls++
 	f.gotQuery, f.gotPage, f.gotPageSize = search, page, pageSize
 	return nil, f.err
@@ -228,7 +228,7 @@ func TestTools_List(t *testing.T) {
 		"get_model":                 {"id"},
 		"list_relationships":        nil,
 	}
-	implemented := []string{"list_models", "get_model", "list_relationships", "search_components"}
+	implemented := []string{"list_models", "get_model", "list_relationships", "search_components", "list_designs", "list_environments", "list_connections"}
 	var want []string
 	for name := range wantRequired {
 		want = append(want, name)
