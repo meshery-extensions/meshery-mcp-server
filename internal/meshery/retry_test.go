@@ -43,7 +43,7 @@ func TestParseRetryAfter(t *testing.T) {
 			if ok != tt.wantOK {
 				t.Errorf("ok = %v, want %v", ok, tt.wantOK)
 			}
-			if ok && got != tt.want {
+			if got != tt.want {
 				t.Errorf("duration = %v, want %v", got, tt.want)
 			}
 		})
