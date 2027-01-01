@@ -23,5 +23,6 @@ RUN CGO_ENABLED=0 go build -trimpath \
 # Runtime stage: only the binary, no toolchain, no shell, non-root user.
 # ---------------------------------------------------------------------------
 FROM gcr.io/distroless/static-debian12:nonroot
+LABEL io.modelcontextprotocol.server.name="io.github.meshery-extensions/meshery-mcp-server"
 COPY --from=builder /out/meshery-mcp-server /meshery-mcp-server
 ENTRYPOINT ["/meshery-mcp-server"]
