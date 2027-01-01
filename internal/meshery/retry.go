@@ -17,14 +17,20 @@ const DefaultCapBackoff = 8 * time.Second
 // Clock is the source of time for parsing Retry-After HTTP dates.
 var Clock = time.Now
 
+const maxRetryAfterDuration = time.Duration(1<<63 - 1)
+
 // parseRetryAfter parses an HTTP Retry-After header value: either a
 // delta-seconds integer or an HTTP-date. It returns ok=false when the value
-// is absent or cannot be parsed.
+// is absent or cannot be parsed. Oversized delta seconds saturate instead of
+// overflowing into a negative or short duration.
 func parseRetryAfter(value string) (time.Duration, bool) {
 	if value == "" {
 		return 0, false
 	}
 	if n, err := strconv.Atoi(value); err == nil && n >= 0 {
+		if int64(n) > int64(maxRetryAfterDuration/time.Second) {
+			return maxRetryAfterDuration, true
+		}
 		return time.Duration(n) * time.Second, true
 	}
 	if t, err := http.ParseTime(value); err == nil {
@@ -45,16 +51,34 @@ type Backoff struct {
 }
 
 // Delay returns the delay before the given retry attempt: exponential
-// (base * 2^attempt) plus jitter in [0, base), capped at Cap.
+// (base * 2^attempt) plus jitter in [0, base), capped at Cap when Cap is
+// positive. A zero or negative Cap means no cap.
 func (b Backoff) Delay(attempt int) time.Duration {
+	if b.Base <= 0 {
+		return 0
+	}
+	if attempt < 0 {
+		attempt = 0
+	}
 	delay := b.Base
 	for i := 0; i < attempt; i++ {
+		if b.Cap > 0 && delay >= b.Cap {
+			delay = b.Cap
+			break
+		}
+		if delay >= 1<<62 {
+			delay = 1 << 62
+			break
+		}
 		delay *= 2
 	}
 	//nolint:gosec // G404: jitter for backoff does not require cryptographic randomness
 	jitter := time.Duration(rand.Float64() * float64(b.Base))
 	total := delay + jitter
-	if total > b.Cap {
+	if total < delay {
+		total = delay
+	}
+	if b.Cap > 0 && total > b.Cap {
 		total = b.Cap
 	}
 	return total

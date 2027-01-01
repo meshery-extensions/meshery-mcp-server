@@ -67,16 +67,17 @@ func newAPIError(method, path string, status int, body []byte, token string) *AP
 		Path:   pathWithoutQuery(path),
 		Kind:   kindForStatus(status),
 	}
-	var parsed apiErrorBody
-	if err := json.Unmarshal(body, &parsed); err != nil {
+	if !json.Valid(body) {
 		// Plaintext error: redact before truncating so a token crossing the
 		// 512-byte cut cannot survive in the retained message.
 		e.Message = truncate(redact(token, string(body)), 512)
 		return e
 	}
-	if parsed.Error == "" {
-		// Valid JSON that is not a supported diagnostic shape: the raw body
-		// could carry credentials in unknown fields, so use the status text.
+	var parsed apiErrorBody
+	if err := json.Unmarshal(body, &parsed); err != nil || parsed.Error == "" {
+		// Valid JSON that is malformed for the supported diagnostic shape or
+		// carries no supported diagnostic fields: the raw body could carry
+		// credentials in unknown fields, so use the status text.
 		e.Message = http.StatusText(e.Status)
 		return e
 	}

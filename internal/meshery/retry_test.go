@@ -24,6 +24,7 @@ func TestParseRetryAfter(t *testing.T) {
 	}{
 		{name: "delta seconds", value: "30", want: 30 * time.Second, wantOK: true},
 		{name: "zero delta seconds", value: "0", want: 0, wantOK: true},
+		{name: "saturating delta seconds", value: "9223372036854775807", want: maxRetryAfterDuration, wantOK: true},
 		{name: "http date future", value: future, want: 30 * time.Second, wantOK: true},
 		{name: "http date past", value: past, want: 0, wantOK: true},
 		{name: "empty", value: "", want: 0, wantOK: false},
@@ -78,5 +79,21 @@ func TestBackoff(t *testing.T) {
 	}
 	if len(same) < 2 {
 		t.Errorf("expected jittered delays to vary, got %v", same)
+	}
+
+	// A zero Cap means no cap, not zero delay. Jitter is in [0, Base), so
+	// each delay stays below the next multiple of Base.
+	uncapped := Backoff{Base: 100 * time.Millisecond}
+	if d := uncapped.Delay(0); d < uncapped.Base || d >= 2*uncapped.Base {
+		t.Errorf("uncapped Delay(0) = %v, want in [%v, %v)", d, uncapped.Base, 2*uncapped.Base)
+	}
+	if d := uncapped.Delay(3); d < 8*uncapped.Base || d >= 9*uncapped.Base {
+		t.Errorf("uncapped Delay(3) = %v, want in [%v, %v)", d, 8*uncapped.Base, 9*uncapped.Base)
+	}
+
+	// Doubling past 1<<62 must not overflow into a negative duration.
+	huge := Backoff{Base: 1 << 61}
+	if d := huge.Delay(2); d <= 0 {
+		t.Errorf("huge Delay(2) = %v, want a positive duration", d)
 	}
 }
