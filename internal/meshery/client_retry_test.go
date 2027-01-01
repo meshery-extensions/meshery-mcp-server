@@ -443,6 +443,64 @@ func TestGetJSON_StopsOnContextCancelDuringRetry(t *testing.T) {
 	}
 }
 
+func TestGetJSON_PreservesContextErrorsOn200BodyRead(t *testing.T) {
+	newStreamingServer := func(t *testing.T, flushed chan<- struct{}) *httptest.Server {
+		t.Helper()
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"models":[`))
+			if f, ok := w.(http.Flusher); ok {
+				f.Flush()
+			}
+			if flushed != nil {
+				close(flushed)
+			}
+			<-r.Context().Done()
+		}))
+		t.Cleanup(srv.Close)
+		return srv
+	}
+
+	t.Run("context canceled", func(t *testing.T) {
+		flushed := make(chan struct{})
+		srv := newStreamingServer(t, flushed)
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		go func() {
+			<-flushed
+			cancel()
+		}()
+
+		_, err := (&Models{client: NewClient(srv.URL)}).ListModels(ctx, "", 1, 25)
+		if !errors.Is(err, context.Canceled) {
+			t.Errorf("err = %v, want context.Canceled", err)
+		}
+	})
+
+	t.Run("context deadline exceeded", func(t *testing.T) {
+		srv := newStreamingServer(t, nil)
+		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+		defer cancel()
+
+		_, err := (&Models{client: NewClient(srv.URL)}).ListModels(ctx, "", 1, 25)
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("err = %v, want context.DeadlineExceeded", err)
+		}
+	})
+
+	t.Run("client timeout", func(t *testing.T) {
+		srv := newStreamingServer(t, nil)
+		c := NewClient(srv.URL)
+		c.http.Timeout = 50 * time.Millisecond
+
+		_, err := (&Models{client: c}).ListModels(context.Background(), "", 1, 25)
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("err = %v, want context.DeadlineExceeded", err)
+		}
+	})
+}
+
 func TestListModels_ConnectionErrorRedactsPassword(t *testing.T) {
 	srv := httptest.NewServer(http.NotFoundHandler())
 	srv.Close()
