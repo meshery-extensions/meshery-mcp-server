@@ -91,8 +91,8 @@ github.com/mattn/go-sqlite3 v1.14.32 h1:JD12Ag3oLy1zQA+BNn74xRgaBbdhbNIDYvQUEuuE
 github.com/mattn/go-sqlite3 v1.14.32/go.mod h1:Uh1q+B4BYcTPb+yiD3kU8Ct7aC0hY9fxUwlHK0RXw+Y=
 github.com/meshery/meshkit v1.0.24 h1:dujKl8baUhBRYUqFF7ftVr228FCJKDIAR7TWNbnZcfw=
 github.com/meshery/meshkit v1.0.24/go.mod h1:Lc5cv238zMgNQccIIOQ8Du7Eu9GF3Lll7bJzuitg4vo=
-github.com/meshery/schemas v1.3.180 h1:eKRZetLt2O5W2zTATPckHIe8db2I1OJQ8T8az1uuUMs=
-github.com/meshery/schemas v1.3.180/go.mod h1:4b8JVhd0/i0YQaV3UTDVBvi60s4T38M35EAFwpkXulg=
+github.com/meshery/schemas v1.4.0 h1:uJ2wB/uuWzxLS07JBXgR2O8ed+KBc6OwM778BWVosYE=
+github.com/meshery/schemas v1.4.0/go.mod h1:Ms8bfwux/bAiogaSJirBaLwkvPxOsCT4KCH76SlhU0E=
 github.com/mitchellh/go-wordwrap v1.0.1 h1:TLuKupo69TCn6TQSyGxwI1EblZZEsQ0vMlAFQflz0v0=
 github.com/mitchellh/go-wordwrap v1.0.1/go.mod h1:R62XHJLzvMFRBbcrT7m7WgmE1eOyTSsCt+hzestvNj0=
 github.com/modelcontextprotocol/go-sdk v1.8.0 h1:KIvahhYqwtbeniWVPs3TcXEA7b8jEtwfBpOTAI+Urx4=
