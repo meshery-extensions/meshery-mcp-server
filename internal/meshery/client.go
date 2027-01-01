@@ -123,6 +123,12 @@ func (c *Client) getJSON(ctx context.Context, endpoint string, query url.Values,
 			decodeErr := json.NewDecoder(resp.Body).Decode(out)
 			_ = resp.Body.Close()
 			if decodeErr != nil {
+				if ctx.Err() != nil {
+					return ctx.Err()
+				}
+				if errors.Is(decodeErr, context.Canceled) || errors.Is(decodeErr, context.DeadlineExceeded) {
+					return requestError(decodeErr)
+				}
 				return errors.New("meshery returned an invalid reply")
 			}
 			return nil
