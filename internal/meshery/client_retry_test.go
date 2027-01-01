@@ -285,6 +285,35 @@ func TestGetJSON_RetryAfterPastCapStopsRetrying(t *testing.T) {
 	}
 }
 
+func TestGetJSON_HugeRetryAfterStopsRetrying(t *testing.T) {
+	var attempts atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		attempts.Add(1)
+		w.Header().Set("Retry-After", "9223372036854775807")
+		w.WriteHeader(http.StatusTooManyRequests)
+	}))
+	t.Cleanup(srv.Close)
+
+	c, sleeps := testClient(srv.URL)
+	_, err := (&Models{client: c}).ListModels(context.Background(), "", 1, 25)
+	if err == nil {
+		t.Fatal("expected an error")
+	}
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("err = %T, want *APIError", err)
+	}
+	if apiErr.Status != http.StatusTooManyRequests {
+		t.Errorf("Status = %d, want 429", apiErr.Status)
+	}
+	if got := attempts.Load(); got != 1 {
+		t.Errorf("attempts = %d, want 1", got)
+	}
+	if len(*sleeps) != 0 {
+		t.Errorf("sleeps = %v, want none", *sleeps)
+	}
+}
+
 func TestGetJSON_RetryAfterHonorsCustomBackoffCap(t *testing.T) {
 	var attempts atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

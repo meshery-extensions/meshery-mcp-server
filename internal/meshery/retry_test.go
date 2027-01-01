@@ -24,6 +24,7 @@ func TestParseRetryAfter(t *testing.T) {
 	}{
 		{name: "delta seconds", value: "30", want: 30 * time.Second, wantOK: true},
 		{name: "zero delta seconds", value: "0", want: 0, wantOK: true},
+		{name: "saturating delta seconds", value: "9223372036854775807", want: maxRetryAfterDuration, wantOK: true},
 		{name: "http date future", value: future, want: 30 * time.Second, wantOK: true},
 		{name: "http date past", value: past, want: 0, wantOK: true},
 		{name: "empty", value: "", want: 0, wantOK: false},

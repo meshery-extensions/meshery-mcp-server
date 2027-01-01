@@ -17,14 +17,20 @@ const DefaultCapBackoff = 8 * time.Second
 // Clock is the source of time for parsing Retry-After HTTP dates.
 var Clock = time.Now
 
+const maxRetryAfterDuration = time.Duration(1<<63 - 1)
+
 // parseRetryAfter parses an HTTP Retry-After header value: either a
 // delta-seconds integer or an HTTP-date. It returns ok=false when the value
-// is absent or cannot be parsed.
+// is absent or cannot be parsed. Oversized delta seconds saturate instead of
+// overflowing into a negative or short duration.
 func parseRetryAfter(value string) (time.Duration, bool) {
 	if value == "" {
 		return 0, false
 	}
 	if n, err := strconv.Atoi(value); err == nil && n >= 0 {
+		if int64(n) > int64(maxRetryAfterDuration/time.Second) {
+			return maxRetryAfterDuration, true
+		}
 		return time.Duration(n) * time.Second, true
 	}
 	if t, err := http.ParseTime(value); err == nil {

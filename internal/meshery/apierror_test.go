@@ -102,6 +102,31 @@ func TestNewAPIError_RedactsToken(t *testing.T) {
 		}
 	})
 
+	t.Run("valid JSON with mismatched diagnostic types uses status text", func(t *testing.T) {
+		body := []byte(`{"error":"failed for secret-token","code":123,"probableCause":"not-an-array"}`)
+		err := newAPIError(http.MethodGet, "/api/resource", http.StatusInternalServerError, body, "secret-token")
+		if err.Message != http.StatusText(http.StatusInternalServerError) {
+			t.Errorf("Message = %q, want status text", err.Message)
+		}
+		for _, text := range []string{"secret", "failed for", "not-an-array"} {
+			if strings.Contains(err.Error(), text) {
+				t.Errorf("err leaks valid JSON body (%q): %v", text, err)
+			}
+		}
+	})
+
+	t.Run("valid JSON with escaped token in unknown field uses status text", func(t *testing.T) {
+		const token = "secret-token"
+		body := []byte(`{"other":"secret\u002dtoken"}`)
+		err := newAPIError(http.MethodGet, "/api/resource", http.StatusInternalServerError, body, token)
+		if err.Message != http.StatusText(http.StatusInternalServerError) {
+			t.Errorf("Message = %q, want status text", err.Message)
+		}
+		if strings.Contains(err.Error(), "secret") {
+			t.Errorf("err leaks body: %v", err)
+		}
+	})
+
 	t.Run("empty body uses status text", func(t *testing.T) {
 		err := newAPIError(http.MethodGet, "/api/resource", http.StatusNotFound, nil, "")
 		if err.Message != "" {
