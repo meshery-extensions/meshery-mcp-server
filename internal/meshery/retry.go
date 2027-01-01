@@ -1,6 +1,7 @@
 package meshery
 
 import (
+	"errors"
 	"math/rand"
 	"net/http"
 	"strconv"
@@ -27,11 +28,13 @@ func parseRetryAfter(value string) (time.Duration, bool) {
 	if value == "" {
 		return 0, false
 	}
-	if n, err := strconv.Atoi(value); err == nil && n >= 0 {
-		if int64(n) > int64(maxRetryAfterDuration/time.Second) {
+	if n, err := strconv.ParseUint(value, 10, 64); err == nil {
+		if n > uint64(maxRetryAfterDuration/time.Second) {
 			return maxRetryAfterDuration, true
 		}
 		return time.Duration(n) * time.Second, true
+	} else if errors.Is(err, strconv.ErrRange) {
+		return maxRetryAfterDuration, true
 	}
 	if t, err := http.ParseTime(value); err == nil {
 		d := t.Sub(Clock())
