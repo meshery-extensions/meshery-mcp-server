@@ -20,15 +20,21 @@ type DesignRegistry interface {
 }
 
 type designHandler struct {
-	registry DesignRegistry
+	registry   DesignRegistry
+	components ComponentRegistry
 }
 
 func designToolset(r DesignRegistry) toolset {
-	h := &designHandler{registry: r}
+	var comp ComponentRegistry
+	if c, ok := r.(ComponentRegistry); ok {
+		comp = c
+	}
+	h := &designHandler{registry: r, components: comp}
 	return toolset{
 		name: "designs",
 		tools: []toolEntry{
 			newToolEntry(listDesignsTool, h.listDesigns),
+			newToolEntry(validateDesignTool, h.validateDesign),
 		},
 	}
 }
