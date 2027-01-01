@@ -260,7 +260,11 @@ func Load(configPath string, flags Flags) (*Config, error) {
 	v.MustBindEnv(keyTransportPort, envTransportPort)
 	v.MustBindEnv(keyLogLevel, envLogLevel)
 	v.MustBindEnv(keyLogFormat, envLogFormat)
-	v.MustBindEnv(keyToolsToolsets, envToolsToolsets)
+	// Treat whitespace-only MESHERY_MCP_TOOLSETS as unset so it does not
+	// override tools.toolsets from the config file.
+	if strings.TrimSpace(os.Getenv(envToolsToolsets)) != "" {
+		v.MustBindEnv(keyToolsToolsets, envToolsToolsets)
+	}
 
 	// Set has the highest precedence in Viper, above environment variables.
 	if flags.Transport != nil {

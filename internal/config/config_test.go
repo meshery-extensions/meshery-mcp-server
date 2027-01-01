@@ -459,6 +459,7 @@ func TestLoad_Toolsets(t *testing.T) {
 		{name: "flag beats env and file", env: "designs", fileYAML: "tools:\n  toolsets:\n    - models\n", flag: new("clusters"), want: []string{"clusters"}},
 		{name: "explicit empty flag resets to all", env: "designs", fileYAML: "tools:\n  toolsets:\n    - models\n", flag: new(""), want: nil},
 		{name: "empty env is unset, file applies", env: "", fileYAML: "tools:\n  toolsets:\n    - models\n", want: []string{"models"}},
+		{name: "whitespace-only env is unset, file applies", env: " \t\n", fileYAML: "tools:\n  toolsets:\n    - models\n", want: []string{"models"}},
 		{name: "invalid toolset rejected", env: "models,unknown", wantErr: "Invalid MCP toolset"},
 	}
 
